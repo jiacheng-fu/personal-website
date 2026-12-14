@@ -666,6 +666,17 @@ const Key = memo(function Key({ cap, geometry, texture, active, onEnter, onLeave
     },
     [cap.label, onEnter]
   );
+  /* A press on a cap is the board's gesture too. `enter` stops the event, so
+     the board group's own claim (below, on boardGroup) never saw a touch that
+     landed on a key - only one in the gaps between them - and a swipe begun
+     on a key still turned the page (found 2026-12-13). */
+  const down = useCallback(
+    (e: ThreeEvent<PointerEvent>) => {
+      claimGesture();
+      enter(e);
+    },
+    [enter]
+  );
   const leave = useCallback(
     (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation();
@@ -707,7 +718,7 @@ const Key = memo(function Key({ cap, geometry, texture, active, onEnter, onLeave
         onPointerOver={enter}
         onPointerOut={leave}
         /* Touch has no hover, so a tap has to stand in for one. */
-        onPointerDown={enter}
+        onPointerDown={down}
         onClick={cap.action ? click : undefined}
       >
         <meshStandardMaterial ref={capMat} color={CAP_COLOR} roughness={WAY.capRough} metalness={WAY.capMetal} />

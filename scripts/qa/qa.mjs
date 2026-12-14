@@ -120,14 +120,28 @@ if (want("reload")) {
 if (want("touch") && ENGINE === "chromium") {
   const p = await fresh(390, 844, { isMobile: true, hasTouch: true });
   const cdp = await p.context().newCDPSession(p);
-  const swipe = async (dy) => {
-    const x = 195, y0 = 520, steps = 8;
+  /* Touch rules (useSectionNav.ts, TOUCH): a swipe that starts on the keyboard
+     or on the machine's screen is theirs and never turns the page; a swipe
+     anywhere else does; the pager's two buttons always do. So the page-turn
+     swipes here start in the strip under the content (up) or over it (down). */
+  const swipe = async (dy, y0 = dy > 0 ? 800 : 40) => {
+    const x = 195, steps = 8;
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y0 }] });
     for (let i = 1; i <= steps; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y0 - (dy * i) / steps }] }); await sleep(12); }
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   };
-  for (let i = 1; i <= 4; i++) { await swipe(220); await sleep(SETTLE); await check(`touch swipe up into ${NAMES[i]}`, p, i, {}, { noLive: true }); }
+  for (let i = 1; i <= 4; i++) {
+    await swipe(220); await sleep(SETTLE); await check(`touch swipe up into ${NAMES[i]}`, p, i, {}, { noLive: true });
+    if (i === 1 || i === 2) {
+      // on the board (1) and on the machine's glass (2): the swipe is theirs, both ways
+      await swipe(220, i === 1 ? 430 : 520); await sleep(3000); await check(`swipe up on the ${i === 1 ? "keyboard" : "machine's screen"} does not turn the page`, p, i, {}, { noLive: true });
+      await swipe(-220, i === 1 ? 400 : 300); await sleep(3000); await check(`swipe down on the ${i === 1 ? "keyboard" : "machine's screen"} does not turn the page`, p, i, {}, { noLive: true });
+    }
+  }
   for (let i = 3; i >= 0; i--) { await swipe(-220); await sleep(SETTLE); await check(`touch swipe down into ${NAMES[i]}`, p, i, {}, { noLive: true }); }
+  // the pager: there and back by its buttons alone
+  for (let i = 1; i <= 4; i++) { await p.tap(".pager__btn--next"); await sleep(SETTLE); await check(`pager next into ${NAMES[i]}`, p, i, {}, { noLive: true }); }
+  for (let i = 3; i >= 0; i--) { await p.tap(".pager__btn:not(.pager__btn--next)"); await sleep(SETTLE); await check(`pager back into ${NAMES[i]}`, p, i, {}, { noLive: true }); }
   await swipe(20); await sleep(3000); await check("tiny swipe does not move", p, 0, {}, { noLive: true });
   await p.context().close();
 }

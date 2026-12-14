@@ -1056,8 +1056,16 @@ export default function RagSection({ active, boot = 0, leaving = 0 }: { active: 
       {/* shown by useSectionNav (data-edge) when the wheel on the screen has
           nothing left to scroll: the page turns from outside it */}
       <p className="a2-edge" aria-hidden>
-        <span className="a2-edge__down">▼ SCROLL OUTSIDE THE SCREEN TO MOVE ON</span>
-        <span className="a2-edge__up">▲ SCROLL OUTSIDE THE SCREEN TO GO BACK</span>
+        {/* a mouse scrolls beside the screen; a finger has the pager's arrows
+            (CSS shows the one that fits the input) */}
+        <span className="a2-edge__down">
+          <span className="a2-edge__mouse">▼ SCROLL OUTSIDE THE SCREEN TO MOVE ON</span>
+          <span className="a2-edge__touch">▼ TAP THE ARROWS TO MOVE ON</span>
+        </span>
+        <span className="a2-edge__up">
+          <span className="a2-edge__mouse">▲ SCROLL OUTSIDE THE SCREEN TO GO BACK</span>
+          <span className="a2-edge__touch">▲ TAP THE ARROWS TO GO BACK</span>
+        </span>
       </p>
       <div className="a2-crt__scanlines" aria-hidden />
       <div className="a2-crt__vignette" aria-hidden />

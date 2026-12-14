@@ -106,11 +106,6 @@ function KeyboardScene({ active, skipIntro, parkStanding }: { active: boolean; s
     <div className="section shell field-section" ref={sceneRef}>
       <p className="section__label">What I work in</p>
       <KeyboardSection skills={skills} active={active} skipIntro={skipIntro} parkStanding={parkStanding} onLight={handleLight} />
-      {/* shown by useSectionNav (data-swipe-hint) when a swipe that started on
-          the board was left to the board */}
-      <p className="kb-swipehint" aria-hidden>
-        Swipe above or below the board to move on
-      </p>
       <p className="field-note">
         Every key is something I&rsquo;ve shipped with.{" "}
         <span className="dim">{typeof window !== "undefined" && !window.matchMedia("(hover: hover)").matches ? "Tap one." : "Hover one."}</span>
@@ -305,6 +300,59 @@ export default function App() {
   reduceRef.current = !!reduce;
   const gated = useCallback<typeof gate>((from, to) => (reduceRef.current ? null : gate(from, to)), [gate]);
   const { index, goTo } = useSectionNav(SECTIONS.length, true, gated, !!reduce);
+
+  /* THE PAGER'S NOTE (2026-12-13). Brian, of the phone: "add a little note on
+     what the buttons do since they will instinctively scroll and nothing will
+     happen, like a little video game type note explaining the UI... the note
+     shouldn't be there all the time taking up space." So it is a tutorial
+     prompt, not a label: up once when the site is first opened, gone the
+     moment a page is turned by any means (or after a few seconds), and not
+     shown again that visit - except briefly whenever a swipe was left to the
+     keyboard or the machine's screen (useSectionNav: "nav:swallowed"), which
+     is exactly when a thumb has just scrolled and nothing happened. Touch
+     screens only (CSS: it lives in .pager). */
+  const [pagerNote, setPagerNote] = useState(() => {
+    try {
+      return !sessionStorage.getItem("pager:taught");
+    } catch {
+      return true;
+    }
+  });
+  /* a tap on the pager has learnt it: the note goes at the tap, not when the
+     cut it starts has finished */
+  const turn = (to: number) => {
+    setPagerNote(false);
+    goTo(to);
+  };
+  const firstIndex = useRef(index);
+  useEffect(() => {
+    if (index === firstIndex.current) return;
+    firstIndex.current = -1; // any later index is a turn too
+    setPagerNote(false);
+    try {
+      sessionStorage.setItem("pager:taught", "1");
+    } catch {
+      /* private mode: it shows again next load, no harm */
+    }
+  }, [index]);
+  useEffect(() => {
+    if (!pagerNote) return;
+    const t = window.setTimeout(() => setPagerNote(false), 9000);
+    return () => window.clearTimeout(t);
+  }, [pagerNote]);
+  useEffect(() => {
+    let t = 0;
+    const again = () => {
+      setPagerNote(true);
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setPagerNote(false), 2800);
+    };
+    window.addEventListener("nav:swallowed", again);
+    return () => {
+      window.removeEventListener("nav:swallowed", again);
+      window.clearTimeout(t);
+    };
+  }, []);
 
   /* The model's download starts the instant the site is landed on, and the
      rest follows as soon as the visitor moves past the hero (ragEngine.ts,
@@ -636,8 +684,80 @@ export default function App() {
           <GroundFloor active={index === 4} onRideUp={() => goTo(0, false)} />
         </Panel>
 
+        {/* THE PAGER: on a touch screen, the way to turn the page.
+            Two buttons, always in the same corner, because on a phone a swipe
+            cannot say whether it means "next page" or "this thing I am
+            touching" (useSectionNav.ts, TOUCH). Shown only where there is no
+            hover (CSS); with a mouse the rail's own arrows do this. Both are
+            always drawn, the one with nowhere to go dimmed, so neither ever
+            moves under a thumb. */}
+        <div className="pager" role="group" aria-label="Turn the page">
+          <p className={`pager__note${pagerNote ? " is-on" : ""}`} aria-hidden="true">
+            <span className="pager__noteKeys">&#9650; &#9660;</span>
+            <span>Tap to turn the page</span>
+          </p>
+          <button
+            type="button"
+            className="pager__btn"
+            aria-label={index > 0 ? `Back: ${SECTION_NAMES[index - 1]}` : "Back"}
+            disabled={index === 0}
+            onClick={() => turn(index - 1)}
+          >
+            <svg viewBox="0 0 12 8" aria-hidden="true">
+              <path d="M1 7l5-5 5 5" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            key={index}
+            className="pager__btn pager__btn--next"
+            aria-label={index < SECTIONS.length - 1 ? `Next: ${SECTION_NAMES[index + 1]}` : "Next"}
+            disabled={index === SECTIONS.length - 1}
+            onClick={() => turn(index + 1)}
+          >
+            <svg viewBox="0 0 12 8" aria-hidden="true">
+              <path d="M1 1l5 5 5-5" />
+            </svg>
+          </button>
+        </div>
+
         {/* Where you are, and a way to jump. */}
         <nav className="dots" aria-label="Sections">
+          {/* ...and a way to step. A second visitor found the site "kind of
+              hard to figure out how to navigate" (2026-12-13): past the hero
+              nothing said the page goes on, and five small circles do not say
+              "scroll". An arrow each way on the rail, the one going on
+              labelled with how to get there (CSS: Scroll, or Swipe on a
+              phone). Hung off the rail's ends, so the dots do not move. */}
+          {index > 0 && (
+            <button
+              type="button"
+              className="dots__step dots__step--up"
+              aria-label={`Back: ${SECTION_NAMES[index - 1]}`}
+              data-cursor="hover"
+              onClick={() => goTo(index - 1)}
+            >
+              <svg viewBox="0 0 12 8" aria-hidden="true">
+                <path d="M1 7l5-5 5 5" />
+              </svg>
+            </button>
+          )}
+          {index < SECTIONS.length - 1 && (
+            <button
+              type="button"
+              /* keyed: the arrow's nudge plays again on each section */
+              key={index}
+              className="dots__step dots__step--down"
+              aria-label={`Next: ${SECTION_NAMES[index + 1]}`}
+              data-cursor="hover"
+              onClick={() => goTo(index + 1)}
+            >
+              <svg viewBox="0 0 12 8" aria-hidden="true">
+                <path d="M1 1l5 5 5-5" />
+              </svg>
+              <span className="dots__how" aria-hidden="true" />
+            </button>
+          )}
           {SECTIONS.map((s, i) => (
             <button
               key={s}

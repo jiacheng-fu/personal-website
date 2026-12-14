@@ -112,6 +112,8 @@ function scrollersAt(t: EventTarget | null): HTMLElement[] {
 /** a wheel's deltaY in pixels, whatever unit the browser sent */
 const wheelPx = (e: WheelEvent) => e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1);
 const EDGE_HINT_MS = 1600;
+/* touch: how far a swipe travels before the page turns under the finger */
+const SWIPE_EARLY = 56; // px
 
 /** `instant`: every move is a cut, never a glide (prefers-reduced-motion). */
 export function useSectionNav(count: number, enabled: boolean, gate?: Gate, instant = false) {
@@ -368,27 +370,48 @@ export function useSectionNav(count: number, enabled: boolean, gate?: Gate, inst
     /* A swipe works like the wheel: a box on the glass keeps it while it can
        scroll, and a swipe that scrolled a box does not ALSO turn the page
        (it used to do both: the fragments list moved and the section flipped). */
-    /* On the machine's screen a swipe reads the answer, as the wheel does
-       (zoneOf) - but where the wheel then stops, a swipe at the end of the
-       text turns the page: on a phone the screen is most of the page, and
-       there is no "outside" left to swipe on. The text under the finger
-       scrolls natively (momentum and all); a swipe on the screen off the
-       text scrolls it by hand. */
+    /* TOUCH: A SWIPE BELONGS TO WHAT IT STARTED ON (2026-12-13).
+
+       Brian, of the site on a phone: "a swipe to scroll and a swipe to
+       interact with what was on the screen could not be differentiated."
+       They could not: the keyboard kept swipes that began on it, the
+       machine's screen scrolled its text and THEN turned the page, and which
+       of the two a thumb got depended on where it happened to land and how
+       much text was left. So it is no longer guessed at. A swipe that starts
+       on something that uses swipes - the keyboard (lib/gesture.ts), the
+       machine's screen (zoneOf) - is that thing's, start to finish, and
+       never turns the page; the screen says where to go instead. Turning the
+       page from there is what the pager's two buttons are for (App.tsx:
+       .pager, on every touch screen). A swipe anywhere else still turns it.
+
+       On the machine's screen the text under the finger scrolls natively
+       (momentum and all); a swipe on the screen off the text scrolls it by
+       hand. */
     let touchY = 0;
     let touchX = 0;
     let touchAt = 0;
     let lastY = 0;
     let touchTarget: Element | null = null;
     let touchScrollers: HTMLElement[] = [];
+    /* the machine's screen, when the swipe started on it */
+    let touchZone: HTMLElement | null = null;
     let boxMoved = false;
+    /* this swipe has already turned the page (see onTouchMove) */
+    let turned = false;
     const onTouchStart = (e: TouchEvent) => {
       touchY = lastY = e.touches[0].clientY;
       touchX = e.touches[0].clientX;
       touchAt = performance.now();
       touchTarget = e.target as Element | null;
       touchScrollers = scrollersAt(e.target);
+      touchZone = zoneOf(e.target);
       boxMoved = false;
+      turned = false;
     };
+    /* A page turn is a deliberate vertical swipe: far enough, and more up or
+       down than sideways - a drag across the keys, or across the board's
+       notes, is not one. */
+    const isSwipe = (dy: number, dx: number, min: number) => Math.abs(dy) >= min && Math.abs(dy) >= Math.abs(dx) * 1.2;
     const onTouchMove = (e: TouchEvent) => {
       const y = e.touches[0]?.clientY ?? lastY;
       const dy = lastY - y; // > 0: the finger goes up, the content down
@@ -402,23 +425,36 @@ export function useSectionNav(count: number, enabled: boolean, gate?: Gate, inst
         return;
       }
       e.preventDefault();
+      /* The page turns as soon as the swipe is unmistakably one, not when the
+         finger finally lifts. It used to wait for touchend, so through a long
+         or slow swipe nothing on screen answered the thumb at all - on a
+         phone the site felt as if it had not heard (2026-12-13: "the mobile
+         experience is not optimized, especially scrolling"). Not a swipe
+         that started on the keyboard or the machine's screen: those are
+         theirs (above). */
+      if (turned || boxMoved || touchZone || busy.current || gestureClaimed(touchAt)) return;
+      const total = touchY - y;
+      const dx = touchX - (e.touches[0]?.clientX ?? touchX);
+      if (!isSwipe(total, dx, SWIPE_EARLY)) return;
+      turned = true;
+      goTo(indexRef.current + (total > 0 ? 1 : -1));
     };
-    /* A page turn is a deliberate vertical swipe: 40px at least, and more up
-       or down than sideways - a drag across the keys, or across the board's
-       notes, is not one. A swipe the keyboard claimed (lib/gesture.ts) is
-       the keyboard's; it shows where to swipe instead. */
-    let hintTimer = 0;
+    /* A shorter swipe than onTouchMove acts on still counts once the finger
+       has lifted: 40px at least. One that started on the keyboard or on the
+       machine's screen does not turn the page (above): it shows where to go
+       instead. */
     const onTouchEnd = (e: TouchEvent) => {
       const dy = touchY - (e.changedTouches[0]?.clientY ?? touchY);
       const dx = touchX - (e.changedTouches[0]?.clientX ?? touchX);
-      if (boxMoved || busy.current || Math.abs(dy) < 40 || Math.abs(dy) < Math.abs(dx) * 1.2) return;
+      if (turned || boxMoved || busy.current || !isSwipe(dy, dx, 40)) return;
+      /* either way the pager's note comes back for a moment (App.tsx) */
+      if (touchZone) {
+        hintEdge(touchZone, dy);
+        window.dispatchEvent(new Event("nav:swallowed"));
+        return;
+      }
       if (gestureClaimed(touchAt)) {
-        const panel = document.querySelectorAll<HTMLElement>(".panel")[indexRef.current];
-        if (panel) {
-          panel.dataset.swipeHint = "";
-          window.clearTimeout(hintTimer);
-          hintTimer = window.setTimeout(() => delete panel.dataset.swipeHint, EDGE_HINT_MS);
-        }
+        window.dispatchEvent(new Event("nav:swallowed"));
         return;
       }
       goTo(indexRef.current + (dy > 0 ? 1 : -1));
@@ -516,7 +552,6 @@ export function useSectionNav(count: number, enabled: boolean, gate?: Gate, inst
       window.clearTimeout(drift);
       window.removeEventListener("wheel", onWheel);
       window.clearTimeout(edgeTimer);
-      window.clearTimeout(hintTimer);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchmove", onTouchMove);
