@@ -537,13 +537,21 @@
    centred, the label and the first two titles went up past the top edge,
    out of reach. The screen is wide, so it keeps the two columns, sized by
    its height, and drops the tags (the one thing that does not fit). */
-@media (max-height: 560px) and (max-width: 1100px) and (min-aspect-ratio: 13/10) {
+/* Two more windows fell between the rules and ran up under the nav the same
+   way (audit, 2026-12-13): a small landscape window too tall to count as "a
+   phone on its side" (800x600 - still one column, and six rows over a card
+   do not fit 600px either), and a very short wide one (1280x400, where the
+   rem floors outgrow --u). Both are this case; the width is held to the
+   height so the second does not stretch across a wide screen. */
+@media (max-height: 560px) and (max-width: 1100px) and (min-aspect-ratio: 13/10),
+  (max-width: 900px) and (min-aspect-ratio: 13/10),
+  (max-height: 480px) and (min-aspect-ratio: 13/10) {
   .wx {
     gap: 0.55rem;
     padding-block: 3.3rem 0.8rem; /* clear of the fixed nav */
   }
   .wx.shell {
-    width: 94vw;
+    width: min(94vw, 220dvh);
     padding-inline: 3vw;
   }
   .wx__body {

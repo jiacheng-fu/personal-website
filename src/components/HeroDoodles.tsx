@@ -91,9 +91,26 @@ const GROUPS: { strokes: number[]; notes: number[]; kind?: "bulb" }[] = [
   { strokes: [], notes: [4] }, // (click for more)
 ];
 
-export default function HeroDoodles({ color, tall = false }: { color: string; tall?: boolean }) {
+/* On a tablet held upright the name is large enough that the role under it
+   reaches down to where "(click for more)" is written, and the note sat on
+   top of SOFTWARE ENGINEER (audit, 2026-12-13: 768x1024, 1024x1366). The
+   name's place depends on the window (Hero.tsx), the notes' does not - so
+   that one note is told where the role ends and steps down and right, into
+   the open sky between "(not Austin)" and "don't look down". */
+const CLICK_NOTE = 4;
+const CLICK_NOTE_CLEAR = 60; // the role's baseline must be this far above the note's
+const CLICK_NOTE_MOVED = { x: 720, drop: 58, maxY: 240 };
+
+export default function HeroDoodles({ color, tall = false, roleBottom }: { color: string; tall?: boolean; roleBottom?: number }) {
   const d = (i: number) => (tall && TALL_STROKES[i]) || STROKES[i].d;
-  const note = (i: number) => ({ ...NOTES[i], ...(tall ? TALL_NOTES[i] : null) });
+  const note = (i: number) => {
+    const n = { ...NOTES[i], ...(tall ? TALL_NOTES[i] : null) };
+    if (tall && i === CLICK_NOTE && roleBottom != null && roleBottom > n.y - CLICK_NOTE_CLEAR) {
+      n.x = CLICK_NOTE_MOVED.x;
+      n.y = Math.min(CLICK_NOTE_MOVED.maxY, roleBottom + CLICK_NOTE_MOVED.drop);
+    }
+    return n;
+  };
   return (
     <svg
       className="hx__layer hx__doodles"

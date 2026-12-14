@@ -437,7 +437,7 @@ export default function Hero({ active, onNext }: Props) {
         />
 
         {/* marker on the print, over everything */}
-        <HeroDoodles color={DOODLE} tall={!!layout?.tall} />
+        <HeroDoodles color={DOODLE} tall={!!layout?.tall} roleBottom={layout?.sub?.base} />
 
         {/* logos that have cleared his hair come out in front */}
         <div className="hx__layer hx__front" ref={front} aria-hidden="true" />
