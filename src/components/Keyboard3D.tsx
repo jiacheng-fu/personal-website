@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Canvas, invalidate, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Text3D, Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three-stdlib";
@@ -193,6 +193,47 @@ const STAGE = { lamp: 1, dark: false, ready: false };
 
 /** Timestamp of the last spacebar hit; every key ripples off it. */
 const WAVE = { at: 0 };
+
+/* DRAW ON CHANGE (2026-12-13).
+
+   The board used to be drawn on every display refresh for as long as the
+   section was on screen: ~94 draw calls and ~389k triangles a frame, 60 to
+   240 times a second, to produce the same picture again while it stood
+   still - which it does almost all of the time. On an older GPU that was the
+   whole machine's budget spent on a still image, and on the CPU it was a
+   frame callback, a style pass and a compositor commit per refresh for
+   nothing.
+
+   Now the canvas runs react-three-fiber's frameloop="demand": a frame is
+   computed and drawn only when something asked for one, and at rest the loop
+   is not running at all. The picture, the timing and the easing are
+   unchanged - only the repeats are gone (scripts/qa/same.mjs compares the
+   two, pixel for pixel).
+
+   Frames are asked for by:
+     - redraw(): everything that moves here (the stand-up, a key travelling,
+       the wave, the hover card) asks for the next frame for as long as it is
+       still moving, and anything that changes the picture from outside a
+       frame (a key held, a legend image or card texture arriving) asks for
+       one when it happens
+     - react-three-fiber itself, for every change IT makes: a prop applied,
+       an object added or revealed, a resize, a new pixel ratio. */
+const DRAW = { frames: 3 };
+/** The scene changed, or something is still moving: draw (at least) this many
+ *  more frames. Two by default, so the frame AFTER the last movement - the
+ *  settled one - is always drawn. */
+function redraw(frames = 2) {
+  if (DRAW.frames < frames) DRAW.frames = frames;
+  invalidate();
+}
+/* The time step every easing here uses. It is react-three-fiber's own delta
+   while frames follow one another; on the first frame after a rest that delta
+   is the length of the REST (seconds), where the always-running loop had one
+   refresh interval - and a key eased with it would jump most of its travel
+   in one frame. That frame gets the last real interval instead. */
+const FRAME = { dt: 1 / 60, interval: 1 / 60, rested: true };
+/** below this an easing value is at its target: nothing on screen moves */
+const SETTLED = 1e-4;
 
 /* On a phone there is no hover, so a tap is how a key gets named - and on the
    GitHub, LinkedIn, Email and Source keys that same tap opened the link: you
@@ -442,6 +483,7 @@ function legendTexture(cap: Cap): THREE.CanvasTexture | null {
         im.height * s
       );
       tex.needsUpdate = true;
+      redraw();
     };
     im.src = L.img;
   }
@@ -581,11 +623,16 @@ const Key = memo(function Key({ cap, geometry, texture, active, onEnter, onLeave
     return [b.clone().lerp(LEGEND_MUTE, 0.28), b, CAP_REST, CAP_HOVER];
   }, [cap.label, cap.blank]);
 
-  useFrame((state, dt) => {
+  useFrame((state) => {
     // Frame-rate independent easing, clamped so a long frame cannot overshoot.
-    const step = 1 - Math.pow(0.0001, Math.min(dt, 0.1));
-    press.current += ((active ? 1 : 0) - press.current) * step;
-    const p = press.current;
+    const step = 1 - Math.pow(0.0001, Math.min(FRAME.dt, 0.1));
+    const target = active ? 1 : 0;
+    let p = press.current + (target - press.current) * step;
+    /* an exponential ease never arrives; within SETTLED of the target it is
+       there (a 50,000th of the key's travel), and the board can stop drawing */
+    if (Math.abs(target - p) < SETTLED) p = target;
+    if (p !== press.current) redraw();
+    press.current = p;
 
     // hover press + the ripple, so a key can ride both at once
     let sink = p * TRAVEL;
@@ -594,6 +641,7 @@ const Key = memo(function Key({ cap, geometry, texture, active, onEnter, onLeave
       if (since > 0 && since < 0.5) {
         // deep enough to read as a wave rolling across the board
         sink += Math.sin((since / 0.5) * Math.PI) * TRAVEL * 2.4;
+        redraw();
       }
     }
     if (group.current) {
@@ -761,6 +809,7 @@ function cardTexture(label: string, onLoad?: () => void): CardTex | null {
       entry!.tex.anisotropy = ANISO_OVERRIDE ?? 8;
       entry!.tex.needsUpdate = true;
       entry!.aspect = loaded.image.width / loaded.image.height;
+      redraw();
       onLoad?.();
     });
   }
@@ -791,6 +840,8 @@ function HoverCard({ label, offset }: { label: string | null; offset: { x: numbe
 
   const [, bump] = useState(0);
   const rerender = useCallback(() => bump((n) => n + 1), []);
+  /* a logo or a lockup that has just arrived is a new picture (DRAW) */
+  useEffect(() => redraw(3));
   /* Preference order: the brand's real full-colour logo, then the monochrome
      glyph the keycap uses, then the raster mask. The colour logo arrives a
      frame or two late (it is fetched on hover), so the glyph shows meanwhile
@@ -885,15 +936,25 @@ function HoverCard({ label, offset }: { label: string | null; offset: { x: numbe
      next does not flicker it off and on.
      `punch` is the only motion left, and it fires only when SWAPPING between
      keys - a small settle that reads as the selection changing. */
-  useFrame((state, dt) => {
+  useFrame((state) => {
     const g = group.current;
     if (!g) return;
-    open.current += ((label ? 1 : 0) - open.current) * (1 - Math.exp(-dt * 16));
+    const dt = FRAME.dt;
+    const wasOpen = open.current;
+    const wasPunch = punch.current;
+    const wasVisible = g.visible;
+    const openTo = label ? 1 : 0;
+    open.current += (openTo - open.current) * (1 - Math.exp(-dt * 16));
     punch.current += (0 - punch.current) * (1 - Math.exp(-dt * 7));
+    /* settled: `open` only gates visibility (at 0.02) and the punch is a 12%
+       scale, so neither can be seen this close to its target */
+    if (Math.abs(openTo - open.current) < SETTLED) open.current = openTo;
+    if (punch.current < SETTLED) punch.current = 0;
 
     const p = punch.current;
     // matcap is unlit, so it would happily shine through the blackout
     g.visible = open.current > 0.02 && !STAGE.dark && STAGE.ready;
+    if (g.visible !== wasVisible || (g.visible && (open.current !== wasOpen || p !== wasPunch))) redraw();
     g.scale.setScalar(1 + p * 0.12);
     g.position.set(offset.x, CARD_FLOOR_Y, offset.z);
 
@@ -1122,6 +1183,9 @@ function Board({
   if (!warm.current) warm.current = gl.compileAsync ? gl.compileAsync(scene, camera).catch(() => {}) : Promise.resolve();
   const instantRef = useRef(instant);
   instantRef.current = instant;
+  /* whatever this render changed - armed, parked, a key held, a texture set
+     arriving - the frame loop below reads it from refs, so say so (DRAW) */
+  useEffect(() => redraw(3));
   const { placed, width, depth } = useMemo(buildLayout, []);
   // leftmost cap edge: the ripple's origin for per-key stagger
   const originX = useMemo(() => Math.min(...placed.map((c) => c.x)), [placed]);
@@ -1161,6 +1225,7 @@ function Board({
       if (off) return;
       shadowSettled.current = false;
       gl.shadowMap.needsUpdate = true;
+      redraw(); // this parked frame is the one the next arrival opens on
       advance(performance.now());
     });
     return () => {
@@ -1253,6 +1318,7 @@ function Board({
     if (x < 1 || !shadowSettled.current) {
       state.gl.shadowMap.needsUpdate = true;
       shadowSettled.current = x >= 1;
+      redraw();
     }
     g.quaternion.slerpQuaternions(FLAT_Q, FINAL_Q, u);
     g.position.lerpVectors(FLAT_POS, POSE_POS, u);
@@ -1386,6 +1452,7 @@ function Board({
         break;
       case "wave":
         WAVE.at = performance.now() / 1000;
+        redraw(); // nothing re-renders for a wave: the keys read WAVE each frame
         break;
     }
   }, []);
@@ -1582,6 +1649,50 @@ function Board({
 }
 
 /* ---------------------------------------------------------------------------
+   The two ends of a frame (see DRAW and FRAME, above).
+
+   FrameStart is mounted before the board and FrameEnd after it, and callbacks
+   run in the order they were mounted, so within one pass: the time step is
+   set, every key, the card and the board move and say whether they are still
+   moving, and FrameEnd asks for the next frame if any of them is.
+   --------------------------------------------------------------------------- */
+function FrameStart() {
+  useFrame((_, delta) => {
+    if (FRAME.rested) FRAME.dt = Math.min(delta, FRAME.interval);
+    else {
+      FRAME.dt = delta;
+      if (delta > 0 && delta < 0.05) FRAME.interval = delta;
+    }
+  });
+  return null;
+}
+
+function FrameEnd() {
+  const gl = useThree((s) => s.gl);
+  /* a canvas that is new, or that the browser has just handed the GPU back
+     to, has nothing drawn in it */
+  useEffect(() => {
+    redraw(3);
+    const el = gl.domElement;
+    const restored = () => redraw(3);
+    el.addEventListener("webglcontextrestored", restored);
+    return () => el.removeEventListener("webglcontextrestored", restored);
+  }, [gl]);
+
+  useFrame((state) => {
+    const more = DRAW.frames > 0;
+    if (more) {
+      DRAW.frames--;
+      state.invalidate();
+    }
+    /* nothing asked for another frame: the loop stops after this one, and
+       the next frame, whenever it comes, starts from rest */
+    FRAME.rested = !more;
+  });
+  return null;
+}
+
+/* ---------------------------------------------------------------------------
    Canvas
    --------------------------------------------------------------------------- */
 
@@ -1664,7 +1775,8 @@ export default function Keyboard3D({
 
            `?dpr=` still overrides for testing. */
         dpr={DPR_OVERRIDE ?? pixelBudgetDpr}
-        frameloop={paused ? "never" : "always"}
+        /* "demand": drawn when something changed, not on every refresh (DRAW) */
+        frameloop={paused ? "never" : "demand"}
         /* The hero looks at the board almost square-on from further back: it
            is a product being presented to the reader, not an object found on
            a table by a lamp, and the section's raked overhead view reads as
@@ -1691,6 +1803,7 @@ export default function Keyboard3D({
             light cone are painted by the section CSS behind this transparent
             canvas; the scene contributes the lit board, floor pool, shadow.
             Lights live inside Board so the switch-on sequence can drive them. */}
+        <FrameStart />
         <Board
           onHover={setLabel}
           live={active}
@@ -1703,6 +1816,7 @@ export default function Keyboard3D({
           hidden={hidden}
           parkStanding={parkStanding}
         />
+        <FrameEnd />
       </Canvas>
 
       {/* In the hero the hovered key is reported by the spec column, which is
