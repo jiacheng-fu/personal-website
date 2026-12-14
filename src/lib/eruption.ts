@@ -148,9 +148,18 @@ export type Eruption = {
  *   behind the letters
  */
 export function createEruption(layer: HTMLElement, play?: Play): Eruption {
-  /* fetched up front, so the first volley is not a row of empty boxes */
+  /* fetched up front, so the first volley is not a row of empty boxes - and
+     HELD for as long as the eruption lives. Loaded into images nothing kept,
+     they were garbage-collected a second or two later and dropped from the
+     browser's image cache with them: ten of the nineteen were requested a
+     second time as they were thrown (measured 2026-12-13), each one a logo
+     that flew as an empty box until the server answered again. */
   const srcs = ERUPTION_LOGOS.map(([, f]) => `/logos/brand/${f}.svg`);
-  for (const s of srcs) new Image().src = s;
+  const warmed = srcs.map((s) => {
+    const im = new Image();
+    im.src = s;
+    return im;
+  });
 
   const order = [...ERUPTION_LOGOS.keys()];
   let next = 0;
@@ -438,6 +447,7 @@ export function createEruption(layer: HTMLElement, play?: Play): Eruption {
       flying.clear();
       window.removeEventListener("pointermove", onMove);
       sizer.disconnect();
+      warmed.length = 0;
     },
   };
 }

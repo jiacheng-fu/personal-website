@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { projects, profile } from "../data/content";
 import "./WorkIndex.css";
@@ -51,6 +51,25 @@ export default function WorkIndex({
   }, [active]);
 
   const on = active || reduce;
+
+  /* The reel plays only while it can be seen. Chrome already holds a muted
+     autoplaying video that is off screen; Firefox does not, and there the
+     first project's reel looped - a 1080p decode - from the moment the site
+     loaded, under whichever section was actually on screen. This says it for
+     every browser: off screen it is paused where it is, and it carries on
+     from there when any of it comes back into view. */
+  const reel = useRef<HTMLVideoElement>(null);
+  const clip = reduce ? undefined : shown.reel.clip;
+  useEffect(() => {
+    const v = reel.current;
+    if (!v || !clip || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) void v.play().catch(() => {});
+      else v.pause();
+    });
+    io.observe(v);
+    return () => io.disconnect();
+  }, [clip]);
 
   return (
     <div className={`section shell wx ${handed ? "is-handed" : ""} ${lifting ? "is-lifting" : ""}`}>
@@ -115,6 +134,7 @@ export default function WorkIndex({
                   the new source buffers. */}
               {shown.reel.clip && !reduce ? (
                 <video
+                  ref={reel}
                   key={shown.reel.clip}
                   className="wx__media"
                   src={shown.reel.clip}
