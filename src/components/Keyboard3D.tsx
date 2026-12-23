@@ -1506,6 +1506,12 @@ function Board({
          through - lighting up "Git" because someone copied something would be
          a bug, not an easter egg. */
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      /* Tab is how a keyboard moves through the page, so the board never takes
+         it (Shift+Tab included). It used to light the CSS cap and swallow the
+         key: with focus on the section, or on the page after a scroll, Tab did
+         nothing at all and a keyboard user could not leave - a keyboard trap
+         (WCAG 2.1.2, 2026-12-23). */
+      if (e.code === "Tab") return;
 
       const cap = byCode.get(e.code);
       if (!cap) return;
@@ -1537,7 +1543,7 @@ function Board({
 
     const up = (e: KeyboardEvent) => {
       const cap = byCode.get(e.code);
-      if (!cap || e.code === "CapsLock") return;
+      if (!cap || e.code === "CapsLock" || e.code === "Tab") return;
       if (cap.action !== "wave") leave(cap.label);
     };
 

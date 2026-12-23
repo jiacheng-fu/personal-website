@@ -149,9 +149,11 @@
 .section__label {
   font-family: var(--font-mono);
   font-size: 0.72rem;
+  /* an h2 now (the section's heading): keep the label's own weight */
+  font-weight: 400;
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
   display: flex;
   align-items: center;
   gap: 0.8rem;
@@ -857,6 +859,12 @@
   --ink: #ece9e2;
   --ink-dim: #8f8b82;
   --line: rgba(236, 233, 226, 0.14);
+  /* The brand red is 4.26:1 on this black, just short of the 4.5:1 small
+     text needs (WCAG 1.4.3); a step lighter here reads at 4.71:1 and is the
+     same colour to the eye. */
+  --accent: #d8472c;
+  --accent-rgb: 216, 71, 44;
+  --accent-text: #d8472c;
 }
 
 /* the spotlight cone; fades in when the in-scene lamp does */
@@ -944,6 +952,18 @@
     top: calc(8vh + 2.2rem);
     text-align: left;
     max-width: 82vw;
+  }
+}
+/* ...but at exactly 720px wide in landscape, and in an exactly square window,
+   the covering 16:9 surface above applies too: the board's box hangs off the
+   screen's edges, so `left` measured from it put the caption off-screen
+   (-341px in a 1000px square; 4px cut at 720x450, which is a 1440px screen at
+   200% zoom). Measure from the screen there, as the top-right rule does. */
+@media (min-width: 720px) and (max-width: 720px) and (min-aspect-ratio: 1/1),
+  (min-width: 720px) and (aspect-ratio: 1/1) {
+  .panel--void .kb__caption {
+    left: calc(min(5vw, 3rem) + var(--frame-overhang-x, 0px));
+    top: calc(8vh + 2.2rem + var(--frame-overhang-y, 0px));
   }
 }
 
@@ -1095,8 +1115,10 @@ html {
   }
 }
 
-/* the void panel inverts the rail so the dots stay visible on black */
-.panel--void ~ .dots .dots__dot {
+/* the void panel inverts the rail so the dots stay visible on black
+   (the panels sit inside <main> now, so "after the void panel" is "after the
+   element holding it" - same elements, same specificity as before) */
+:has(> .panel--void) ~ .dots .dots__dot {
   border-color: var(--ink-dim);
 }
 
@@ -1214,127 +1236,129 @@ html {
   }
 }
 /* ---- the pager: the page-turn buttons of a touch screen (App.tsx) ----
-   Bottom right, under the thumb, the same place on every section. */
+   Bottom right, under the thumb, the same place on every section.
+   On wherever touch is the input (.touch-ui on <html>, App.tsx): a phone or
+   tablet, and a laptop with a touch screen from its first touch. That one
+   reports a mouse, so `@media (hover: none)` left a finger there with no
+   pager, and a swipe on the keyboard with no answer at all (2026-12-23). */
 .pager {
   display: none;
 }
-@media (hover: none) {
-  .pager {
-    position: fixed;
-    right: max(12px, env(safe-area-inset-right));
-    bottom: calc(14px + env(safe-area-inset-bottom));
-    z-index: 50;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    transition: opacity 0.4s ease-out;
-  }
-  .pager__btn {
-    width: 46px;
-    height: 46px;
-    padding: 0;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.34);
-    background: rgba(14, 14, 14, 0.62);
-    color: #fff;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
-    transition: opacity 0.25s ease, transform 0.12s ease, background 0.12s ease;
-  }
-  .pager__btn svg {
-    display: block;
-    width: 17px;
-    height: 11.3px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .pager__btn:active {
-    transform: scale(0.92);
-    background: rgba(14, 14, 14, 0.85);
-  }
-  .pager__btn:disabled {
-    opacity: 0.28;
-  }
-  .pager__btn:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: 2px;
-  }
-  /* the arrow nods a few times once the section has settled, then is still */
-  .pager__btn--next:not(:disabled) svg {
-    animation: dots-nudge 1.5s ease-in-out 2.6s 3;
-  }
-  /* The note: what the two buttons are, said once like a game's first
-     control prompt, then out of the way (App.tsx, THE PAGER'S NOTE). */
-  .pager__note {
-    position: absolute;
-    right: calc(100% + 12px);
-    bottom: 50%;
-    transform: translate(6px, 50%);
-    margin: 0;
-    padding: 7px 10px 7px 9px;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    white-space: nowrap;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    line-height: 1;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: #fff;
-    background: #0e0e0e;
-    border: 1px solid #fff;
-    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.25s ease-out, transform 0.25s ease-out;
-  }
-  /* its pointer, at the buttons */
-  .pager__note::after {
-    content: "";
-    position: absolute;
-    left: 100%;
-    top: 50%;
-    width: 7px;
-    height: 7px;
-    margin: -4.5px 0 0 -4px;
-    background: #0e0e0e;
-    border: solid #fff;
-    border-width: 1px 1px 0 0;
-    transform: rotate(45deg);
-  }
-  .pager__note.is-on {
-    opacity: 1;
-    transform: translate(0, 50%);
-  }
-  .pager__noteKeys {
-    color: #ffd84a;
-    letter-spacing: 0.05em;
-    animation: pager-blink 1s steps(1) infinite;
-  }
-  @keyframes pager-blink {
-    50% {
-      opacity: 0.35;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pager__noteKeys {
-      animation: none;
-    }
-  }
-  /* with the pager there, the rail keeps only its dots */
-  .dots__step {
-    display: none;
-  }
-  /* the lines of small type along the bottom of the keyboard and the machine
-     stop short of the pager's corner */
+.touch-ui .pager {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity 0.4s ease-out;
 }
+.touch-ui .pager__btn {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(14, 14, 14, 0.62);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: opacity 0.25s ease, transform 0.12s ease, background 0.12s ease;
+}
+.touch-ui .pager__btn svg {
+  display: block;
+  width: 17px;
+  height: 11.3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.touch-ui .pager__btn:active {
+  transform: scale(0.92);
+  background: rgba(14, 14, 14, 0.85);
+}
+.touch-ui .pager__btn:disabled {
+  opacity: 0.28;
+}
+.touch-ui .pager__btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+/* the arrow nods a few times once the section has settled, then is still */
+.touch-ui .pager__btn--next:not(:disabled) svg {
+  animation: dots-nudge 1.5s ease-in-out 2.6s 3;
+}
+/* The note: what the two buttons are, said once like a game's first
+   control prompt, then out of the way (App.tsx, THE PAGER'S NOTE). */
+.touch-ui .pager__note {
+  position: absolute;
+  right: calc(100% + 12px);
+  bottom: 50%;
+  transform: translate(6px, 50%);
+  margin: 0;
+  padding: 7px 10px 7px 9px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #0e0e0e;
+  border: 1px solid #fff;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease-out, transform 0.25s ease-out;
+}
+/* its pointer, at the buttons */
+.touch-ui .pager__note::after {
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -4.5px 0 0 -4px;
+  background: #0e0e0e;
+  border: solid #fff;
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
+.touch-ui .pager__note.is-on {
+  opacity: 1;
+  transform: translate(0, 50%);
+}
+.touch-ui .pager__noteKeys {
+  color: #ffd84a;
+  letter-spacing: 0.05em;
+  animation: pager-blink 1s steps(1) infinite;
+}
+@keyframes pager-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .touch-ui .pager__noteKeys {
+    animation: none;
+  }
+}
+/* with the pager there, the rail keeps only its dots */
+.touch-ui .dots__step {
+  display: none;
+}
+/* the lines of small type along the bottom of the keyboard and the machine
+   stop short of the pager's corner */
 @media (hover: none) and (max-width: 700px) {
   .field-note {
     padding-right: 62px;
@@ -1344,12 +1368,12 @@ html {
    stood over the machine's glass and the project's text (audit, 2026-12-13).
    Side by side along the bottom edge instead, a little smaller. */
 @media (hover: none) and (orientation: landscape) and (max-height: 500px) {
-  .pager {
+  .touch-ui .pager {
     flex-direction: row;
     gap: 8px;
     bottom: calc(6px + env(safe-area-inset-bottom));
   }
-  .pager__btn {
+  .touch-ui .pager__btn {
     width: 40px;
     height: 40px;
   }
@@ -1553,6 +1577,12 @@ html {
   --ink: #ece9e2;
   --ink-dim: #8f8b82;
   --line: rgba(236, 233, 226, 0.14);
+  /* The brand red is 4.26:1 on this black, just short of the 4.5:1 small
+     text needs (WCAG 1.4.3); a step lighter here reads at 4.71:1 and is the
+     same colour to the eye. */
+  --accent: #d8472c;
+  --accent-rgb: 216, 71, 44;
+  --accent-text: #d8472c;
 }
 .panel--work .section {
   position: static;
@@ -3438,6 +3468,17 @@ html.is-boxed .grain {
   width: 68%;
 }
 
+/* ---- chrome over the dark sections ------------------------------------------
+   The nav's difference blend inverts the ink, and the ink is dark: over the
+   keyboard's and the projects' black it came out near-black on black
+   (measured ~1.1:1), so GitHub / Email / LinkedIn all but vanished on two of
+   the five screens. Plain light type there, like the hero and the cork. */
+html:has(.panel--void.is-active) .nav,
+html:has(.panel--work.is-active) .nav {
+  mix-blend-mode: normal;
+  color: #ece9e2;
+}
+
 /* ---- chrome over cork ------------------------------------------------------
    .nav is fixed and uses mix-blend-mode: difference, which reads correctly on
    the dark sections but turns to mud on the notice board's cork. On this
@@ -3467,4 +3508,36 @@ html:has(.panel--sheet.is-active) .dots__dot[aria-current="true"],
 html:has(.panel--sheet.is-active) .dots__dot.is-on {
   background: var(--accent);
   border-color: var(--accent);
+}
+
+/* ---- keyboard and screen-reader plumbing (2026-12-23) ----------------------
+   "Skip to content": the first Tab stop, out of sight until it has focus. It
+   takes focus into the section on screen (App.tsx, skipToContent). */
+.skip {
+  position: fixed;
+  top: 0.8rem;
+  left: 0.8rem;
+  z-index: 200;
+  padding: 0.55rem 0.9rem;
+  border-radius: 999px;
+  background: #16150f;
+  color: #f3f1ed;
+  font: 500 0.75rem/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: translateY(-160%);
+  transition: transform 0.2s var(--ease-out);
+}
+/* :focus, not :focus-visible: only a keyboard can reach it, and WebKit does not
+   count every keyboard route to it as focus-visible */
+.skip:focus {
+  transform: none;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* A section takes focus when the page turns under the keyboard (App.tsx,
+   FOCUS FOLLOWS THE PAGE). It is the whole screen, not a control: no ring
+   round the edge of the window. */
+.panel:focus {
+  outline: none;
 }

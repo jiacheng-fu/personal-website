@@ -73,7 +73,7 @@ export default function WorkIndex({
 
   return (
     <div className={`section shell wx ${handed ? "is-handed" : ""} ${lifting ? "is-lifting" : ""}`}>
-      <motion.p
+      <motion.h2
         {...JS_ANIM}
         className="wx__label"
         initial={{ opacity: 0, y: 12 }}
@@ -81,7 +81,7 @@ export default function WorkIndex({
         transition={{ duration: handed ? 0.85 : 0.7, ease, delay: handed ? 0.25 : 0 }}
       >
         Selected work
-      </motion.p>
+      </motion.h2>
 
       <div className="wx__body">
         <ol className="wx__list">

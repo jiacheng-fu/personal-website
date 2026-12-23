@@ -111,7 +111,10 @@ function scrollersAt(t: EventTarget | null): HTMLElement[] {
 }
 /** a wheel's deltaY in pixels, whatever unit the browser sent */
 const wheelPx = (e: WheelEvent) => e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1);
-const EDGE_HINT_MS = 1600;
+/* long enough to read "SCROLL OUTSIDE THE SCREEN TO MOVE ON" at an unhurried
+   pace (it was 1.6 s: gone before a slow reader finished it); the same time
+   the pager's note comes back for after a swallowed swipe (App.tsx) */
+const EDGE_HINT_MS = 2800;
 /* touch: how far a swipe travels before the page turns under the finger */
 const SWIPE_EARLY = 56; // px
 

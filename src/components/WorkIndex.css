@@ -43,6 +43,7 @@
 .wx__label {
   font-family: var(--font-mono);
   font-size: max(0.78rem, calc(var(--u) * 0.82));
+  font-weight: 400; /* an h2 now; keep the label's weight */
   letter-spacing: 0.32em;
   text-transform: uppercase;
   color: var(--accent);
@@ -108,19 +109,31 @@
   color: var(--ink);
   text-align: left;
   font: inherit;
-  transition: opacity 0.45s var(--ease-out), transform 0.45s var(--ease-out);
-  /* Unselected rows step back rather than disappearing - the whole list has to
-     stay readable, because it is also the table of contents. */
+  transition: transform 0.45s var(--ease-out);
+}
+/* Unselected rows step back rather than disappearing - the whole list has to
+   stay readable, because it is also the table of contents. The whole row used
+   to be dimmed to 0.42, which left its number and year at 1.9:1 on the black;
+   now the big title steps back as before, and the small type only as far as
+   it can while still reading at 4.5:1. */
+.wx__title {
   opacity: 0.42;
+  transition: opacity 0.45s var(--ease-out);
+}
+.wx__row:not(.is-on) .wx__num,
+.wx__row:not(.is-on) .wx__yr {
+  color: #7a776f; /* --ink-dim at 85% on #050505: 4.56:1 */
 }
 .wx__row.is-on {
-  opacity: 1;
   transform: translateX(max(0.4rem, var(--u)));
+}
+.wx__row.is-on .wx__title,
+.wx__row:focus-visible .wx__title {
+  opacity: 1;
 }
 .wx__row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
-  opacity: 1;
 }
 
 .wx__num {
@@ -168,6 +181,7 @@
   color: var(--ink-dim);
   flex: none;
   white-space: nowrap;
+  transition: color 0.45s var(--ease-out);
 }
 
 /* ------------------------------ the detail ------------------------------- */
@@ -596,6 +610,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wx__row,
+  .wx__title,
   .wx__rule,
   .wx__num,
   .wx__repo {

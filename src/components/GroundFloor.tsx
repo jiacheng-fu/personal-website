@@ -85,7 +85,6 @@ function Item({
       role="button"
       tabIndex={0}
       aria-pressed={!!zoom}
-      aria-label={zoom ? `Put back: ${label}` : `Pick up: ${label}`}
       data-cursor="hover"
       onClick={(e) => onPick(e.currentTarget)}
       onKeyDown={(e) => {
@@ -95,6 +94,12 @@ function Item({
         }
       }}
     >
+      {/* Named by what is on it - the photo's description and its caption -
+          with what the button does in front. It was an aria-label ("Pick up:
+          the glasshouse photo") that hid the caption a sighted visitor reads,
+          so voice control could not find it by those words; aria-pressed says
+          whether it is held up. */}
+      <span className="visually-hidden">{`Enlarge ${label}:`}</span>
       {children}
     </div>
   );
@@ -204,7 +209,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
 
           {/* the board's own label, punched out on label-maker tape */}
           <Item x={26} y={30} w={300} r={-2.5} p={[30, 30, -2.5]} z={5} className="nb__dymo">
-            <p className="section__label">Notice board</p>
+            <h2 className="section__label">Notice board</h2>
           </Item>
 
           {/* filmed on location */}
@@ -381,7 +386,16 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
                 i === 2 ? (
                   <span key={i} className="nb__tab is-torn" aria-hidden />
                 ) : (
-                  <a key={i} className="nb__tab" href={`mailto:${profile.email}`} data-cursor="hover">
+                  /* five tabs, one link: the rest are the same address again,
+                     so they stay clickable but out of the tab order and
+                     silent to a screen reader */
+                  <a
+                    key={i}
+                    className="nb__tab"
+                    href={`mailto:${profile.email}`}
+                    data-cursor="hover"
+                    {...(i === 0 ? {} : { tabIndex: -1, "aria-hidden": true })}
+                  >
                     email Brian
                   </a>
                 ),

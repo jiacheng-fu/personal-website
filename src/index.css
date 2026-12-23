@@ -7,6 +7,10 @@
   --ink-dim: #6e6a60;
   --accent: #cf3f22;
   --accent-rgb: 207, 63, 34;
+  /* the accent as small TEXT on the paper: the brand red is 4.24:1 there,
+     under the 4.5:1 small text needs; this is 4.75:1. The dark panels set
+     their own (App.css). */
+  --accent-text: #c23a1e;
   --line: rgba(22, 21, 15, 0.14);
 
   --font-display: "Instrument Serif", Georgia, serif;
@@ -74,10 +78,27 @@ html::-webkit-scrollbar {
   display: none; /* Safari, older Chrome */
 }
 
-/* Hide the native cursor on devices with a precise pointer (custom cursor takes over) */
+/* Hide the native cursor on devices with a precise pointer (custom cursor
+   takes over) - but only once it has: Cursor.tsx sets .has-cursor when it is
+   drawing. Without it (no script, a forced-colours mode) the system pointer
+   stays, and the per-element `cursor: none` rules are undone with it. */
 @media (pointer: fine) {
-  body {
+  html.has-cursor body {
     cursor: none;
+  }
+}
+html:not(.has-cursor) [data-cursor="hover"],
+html:not(.has-cursor) button:not(:disabled),
+html:not(.has-cursor) summary,
+html:not(.has-cursor) [role="button"] {
+  cursor: pointer !important;
+}
+html:not(.has-cursor) .a2-crt {
+  cursor: auto !important;
+}
+@media (forced-colors: active) {
+  .cursor {
+    display: none !important;
   }
 }
 

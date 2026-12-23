@@ -27,6 +27,23 @@
     <meta name="theme-color" content="#050505" />
   </head>
   <body>
+    <!-- Without JavaScript the site is a blank page; this is the short
+         version of it (who, what, how to reach him), in plain HTML. -->
+    <noscript>
+      <main style="min-height:100vh;display:grid;place-items:center;padding:2rem;font:16px/1.6 ui-monospace,'JetBrains Mono',Menlo,monospace;color:#16150f;background:#f3f1ed">
+        <div style="max-width:36rem">
+          <h1 style="font:400 clamp(2.4rem,8vw,4rem)/1 'Instrument Serif',Georgia,serif;margin:0 0 .6rem">Brian Fu</h1>
+          <p style="margin:0 0 1rem;letter-spacing:.14em;text-transform:uppercase;font-size:.8rem;color:#c23a1e">Software engineer &middot; Austin, Texas</p>
+          <p style="margin:0 0 1.6rem">CS at Texas A&amp;M, graduating December 2027. Compilers, backends, and application security.</p>
+          <p style="margin:0 0 1.6rem;display:flex;gap:1.4rem;flex-wrap:wrap">
+            <a href="https://github.com/jiacheng-fu" style="color:inherit">GitHub</a>
+            <a href="https://linkedin.com/in/jiachengfu" style="color:inherit">LinkedIn</a>
+            <a href="mailto:brian.fu123321@gmail.com" style="color:inherit">Email</a>
+          </p>
+          <p style="margin:0;font-size:.8rem;color:#6e6a60">The full site is interactive and needs JavaScript turned on.</p>
+        </div>
+      </main>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

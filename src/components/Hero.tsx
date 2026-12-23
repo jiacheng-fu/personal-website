@@ -310,8 +310,8 @@ export default function Hero({ active, onNext }: Props) {
       className={`hx ${active ? "is-in" : ""} ${layout?.tall ? "hx--tall" : ""}`}
       onPointerDown={onPointerDown}
     >
-      {/* the only real heading on the page; the drawn name is decoration */}
-      <h1 className="hx__sr">{profile.name}</h1>
+      {/* The page's heading is App's <h1>, outside the sections, so it is
+          there whichever section is on screen; the drawn name is decoration. */}
 
       <div className="hx__frame" ref={frame}>
         <img
@@ -458,16 +458,19 @@ export default function Hero({ active, onNext }: Props) {
         type="button"
         className="hx__hint"
         data-cursor="hover"
-        aria-label="Go to the next section"
         tabIndex={active ? 0 : -1}
         onClick={onNext}
       >
+        {/* Named by its own words (it used to be labelled "Go to the next
+            section", which a voice-control user could not say from what is
+            on screen); the hidden tail says where it goes. */}
         <span className="hx__hint--mouse">
           Scroll to explore <i aria-hidden="true">&darr;</i>
         </span>
         <span className="hx__hint--touch">
           Swipe up<span className="hx__hint-x"> to explore</span> <i aria-hidden="true">&uarr;</i>
         </span>
+        <span className="visually-hidden"> (next section)</span>
       </button>
 
     </section>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, useMemo } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent, useMemo } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import "./App.css";
 // TEMP (debug): Space pauses the transition clip. See src/lib/debugPause.ts.
@@ -31,13 +31,21 @@ const ease = [0.16, 1, 0.3, 1] as const;
    scrolling "inside" a section.
    --------------------------------------------------------------------------- */
 
+/* Set when the section being left had keyboard focus inside it. Going inert
+   drops that focus on the floor (to <body>), so App hands it to the section
+   being arrived at instead (see "FOCUS FOLLOWS THE PAGE" in App). */
+let focusOwed = false;
+
 function Panel({
   id,
+  label,
   active,
   className,
   children,
 }: {
   id: string;
+  /** what the section is called to a screen reader (it is a region landmark) */
+  label: string;
   active: boolean;
   className?: string;
   children: ReactNode;
@@ -52,10 +60,23 @@ function Panel({
      never changes is never rewritten. Layout effect: set before paint. */
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    ref.current?.classList.toggle("is-active", active);
+    const el = ref.current;
+    if (!el) return;
+    el.classList.toggle("is-active", active);
+    /* ONE SCREEN AT A TIME, FOR THE KEYBOARD TOO (2026-12-23). Every section is
+       in the DOM all the time, so Tab used to walk straight off the screen:
+       from the hero into the machine's buttons two sections down, then through
+       every project row and every link on the notice board while the page sat
+       on the machine - 22 stops on things nobody could see. A section that is
+       not on screen is now inert: out of the tab order and out of the
+       accessibility tree, the way it is already out of sight. The page is
+       turned with the dots, the pager, the rail arrows or the arrow keys, and
+       Tab goes round the nav, the section on screen, and the dots. */
+    if (!active && el.contains(document.activeElement)) focusOwed = true;
+    el.toggleAttribute("inert", !active);
   }, [active]);
   return (
-    <section ref={ref} id={id} className={`panel ${className ?? ""}`}>
+    <section ref={ref} id={id} className={`panel ${className ?? ""}`} aria-label={label} tabIndex={-1}>
       {children}
     </section>
   );
@@ -104,7 +125,7 @@ function KeyboardScene({ active, skipIntro, parkStanding }: { active: boolean; s
 
   return (
     <div className="section shell field-section" ref={sceneRef}>
-      <p className="section__label">What I work in</p>
+      <h2 className="section__label">What I work in</h2>
       <KeyboardSection skills={skills} active={active} skipIntro={skipIntro} parkStanding={parkStanding} onLight={handleLight} />
       <p className="field-note">
         Every key is something I&rsquo;ve shipped with.{" "}
@@ -301,6 +322,80 @@ export default function App() {
   const gated = useCallback<typeof gate>((from, to) => (reduceRef.current ? null : gate(from, to)), [gate]);
   const { index, goTo } = useSectionNav(SECTIONS.length, true, gated, !!reduce);
 
+  /* FOCUS FOLLOWS THE PAGE. The section being left goes inert (Panel), and if
+     keyboard focus was inside it - the hero's "scroll to explore", a question
+     on the machine, the elevator's call button - it would fall back to <body>
+     and the next Tab would start again from the top of the document. It goes
+     to the section that arrived instead, so Tab carries on from there and a
+     screen reader says where it now is. Layout effect: this runs after the
+     panels' own, in the same commit, before anything paints. */
+  const [announce, setAnnounce] = useState("");
+  const firstAnnounce = useRef(true);
+  /* The rail's "next" arrow and the pager's are keyed on the section, so their
+     nudge plays again on each page - which also means the button that was
+     just pressed is a new element afterwards, and focus on the old one fell
+     to <body>: every press from the keyboard sent Tab back to the top of the
+     document. The press records which control it was; the replacement gets
+     the focus (or, at the end of the line where it no longer exists, the
+     section's own dot). */
+  const refocus = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const owed = focusOwed;
+    focusOwed = false;
+    if (owed) document.getElementById(SECTIONS[index])?.focus({ preventScroll: true });
+    const want = refocus.current;
+    refocus.current = null;
+    if (want && (!document.activeElement || document.activeElement === document.body)) {
+      (
+        document.querySelector<HTMLElement>(`${want}:not(:disabled)`) ??
+        document.querySelector<HTMLElement>(".dots__dot.is-on")
+      )?.focus({ preventScroll: true });
+    }
+    if (firstAnnounce.current) {
+      firstAnnounce.current = false;
+      return;
+    }
+    /* focus moving onto the section already makes a screen reader read its
+       name; the live line is for every other way of turning the page (a dot,
+       the wheel, the arrow keys) */
+    /* (cleared rather than left: a live region only speaks when its text
+       changes, so a stale line would silence the next visit to that section) */
+    setAnnounce(owed ? "" : `${SECTION_NAMES[index]}, section ${index + 1} of ${SECTIONS.length}`);
+  }, [index]);
+  /* "Skip to content": to whichever section is on screen, without moving it */
+  const skipToContent = (e: ReactMouseEvent) => {
+    e.preventDefault();
+    document.getElementById(SECTIONS[index])?.focus({ preventScroll: true });
+  };
+
+  /* WHERE THE PAGER SHOWS (2026-12-23): wherever touch is the input. It was
+     `@media (hover: none)` - phones and tablets - but a laptop with a touch
+     screen reports a mouse, so a finger there had no page-turn buttons, and a
+     swipe on the keyboard (which keeps it, lib/gesture.ts) did nothing at all:
+     the note that would have said "tap the arrows" lives in the hidden pager.
+     So .touch-ui on <html> (App.css) is on for a no-hover device, and on any
+     other from its first touch; a mouse or trackpad alone never sees it. */
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const noHover = window.matchMedia("(hover: none)");
+    let touched = false;
+    const apply = () => root.classList.toggle("touch-ui", noHover.matches || touched);
+    const onTouch = () => {
+      if (touched) return;
+      touched = true;
+      apply();
+    };
+    apply();
+    /* an iPad gains and loses hover with its trackpad keyboard */
+    if (noHover.addEventListener) noHover.addEventListener("change", apply);
+    else noHover.addListener(apply);
+    window.addEventListener("touchstart", onTouch, { passive: true, capture: true });
+    return () => {
+      if (noHover.removeEventListener) noHover.removeEventListener("change", apply);
+      else noHover.removeListener(apply);
+      window.removeEventListener("touchstart", onTouch, { capture: true });
+    };
+  }, []);
   /* THE PAGER'S NOTE (2026-12-13). Brian, of the phone: "add a little note on
      what the buttons do since they will instinctively scroll and nothing will
      happen, like a little video game type note explaining the UI... the note
@@ -613,6 +708,14 @@ export default function App() {
       )}
 
       <div className="app">
+        {/* first stop for Tab: past the nav, straight into the section on screen */}
+        <a className="skip" href="#main" onClick={skipToContent}>
+          Skip to content
+        </a>
+        {/* which section is on screen, said aloud when the page turns */}
+        <p className="visually-hidden" aria-live="polite" aria-atomic="true">
+          {announce}
+        </p>
         <motion.nav
           {...JS_ANIM}
           className="nav"
@@ -661,28 +764,35 @@ export default function App() {
           </div>
         </motion.nav>
 
-        <Panel id="top" active={index === 0}>
-          <Hero active={index === 0} onNext={() => goTo(1)} />
-        </Panel>
+        <main id="main">
+          {/* The page's one heading. It lives outside the sections so it is
+              there whichever one is on screen (the others are inert); the
+              drawn name in the hero is decoration. */}
+          <h1 className="visually-hidden">{profile.name}, software engineer</h1>
 
-        <Panel id="craft" active={index === 1} className="panel--void">
-          {/* parkStanding: from below the keyboard, the next visit arrives from below and skips the intro */}
-          {/* reduced motion: always the arrival from below - lit, standing, no theatre */}
-          <KeyboardScene active={index === 1} skipIntro={kbFromBelow.current || !!reduce} parkStanding={index > 1 || !!reduce} />
-        </Panel>
+          <Panel id="top" label={SECTION_NAMES[0]} active={index === 0}>
+            <Hero active={index === 0} onNext={() => goTo(1)} />
+          </Panel>
 
-        <Panel id="ask" active={index === 2}>
-          <RagSection active={index === 2} boot={boot} leaving={leaving} />
-        </Panel>
+          <Panel id="craft" label={SECTION_NAMES[1]} active={index === 1} className="panel--void">
+            {/* parkStanding: from below the keyboard, the next visit arrives from below and skips the intro */}
+            {/* reduced motion: always the arrival from below - lit, standing, no theatre */}
+            <KeyboardScene active={index === 1} skipIntro={kbFromBelow.current || !!reduce} parkStanding={index > 1 || !!reduce} />
+          </Panel>
 
-        <Panel id="work" active={index === 3} className="panel--work">
-          <WorkIndex active={index === 3} handed={handed} lifting={lifting} />
-        </Panel>
+          <Panel id="ask" label={SECTION_NAMES[2]} active={index === 2}>
+            <RagSection active={index === 2} boot={boot} leaving={leaving} />
+          </Panel>
 
-        <Panel id="contact" active={index === 4} className="panel--sheet">
-          {/* the ground floor: credits, and an elevator back up to the hero */}
-          <GroundFloor active={index === 4} onRideUp={() => goTo(0, false)} />
-        </Panel>
+          <Panel id="work" label={SECTION_NAMES[3]} active={index === 3} className="panel--work">
+            <WorkIndex active={index === 3} handed={handed} lifting={lifting} />
+          </Panel>
+
+          <Panel id="contact" label={SECTION_NAMES[4]} active={index === 4} className="panel--sheet">
+            {/* the ground floor: credits, and an elevator back up to the hero */}
+            <GroundFloor active={index === 4} onRideUp={() => goTo(0, false)} />
+          </Panel>
+        </main>
 
         {/* THE PAGER: on a touch screen, the way to turn the page.
             Two buttons, always in the same corner, because on a phone a swipe
@@ -701,7 +811,10 @@ export default function App() {
             className="pager__btn"
             aria-label={index > 0 ? `Back: ${SECTION_NAMES[index - 1]}` : "Back"}
             disabled={index === 0}
-            onClick={() => turn(index - 1)}
+            onClick={() => {
+              refocus.current = ".pager__btn:not(.pager__btn--next)";
+              turn(index - 1);
+            }}
           >
             <svg viewBox="0 0 12 8" aria-hidden="true">
               <path d="M1 7l5-5 5 5" />
@@ -713,7 +826,10 @@ export default function App() {
             className="pager__btn pager__btn--next"
             aria-label={index < SECTIONS.length - 1 ? `Next: ${SECTION_NAMES[index + 1]}` : "Next"}
             disabled={index === SECTIONS.length - 1}
-            onClick={() => turn(index + 1)}
+            onClick={() => {
+              refocus.current = ".pager__btn--next";
+              turn(index + 1);
+            }}
           >
             <svg viewBox="0 0 12 8" aria-hidden="true">
               <path d="M1 1l5 5 5-5" />
@@ -735,7 +851,10 @@ export default function App() {
               className="dots__step dots__step--up"
               aria-label={`Back: ${SECTION_NAMES[index - 1]}`}
               data-cursor="hover"
-              onClick={() => goTo(index - 1)}
+              onClick={() => {
+                refocus.current = ".dots__step--up";
+                goTo(index - 1);
+              }}
             >
               <svg viewBox="0 0 12 8" aria-hidden="true">
                 <path d="M1 7l5-5 5 5" />
@@ -750,7 +869,10 @@ export default function App() {
               className="dots__step dots__step--down"
               aria-label={`Next: ${SECTION_NAMES[index + 1]}`}
               data-cursor="hover"
-              onClick={() => goTo(index + 1)}
+              onClick={() => {
+                refocus.current = ".dots__step--down";
+                goTo(index + 1);
+              }}
             >
               <svg viewBox="0 0 12 8" aria-hidden="true">
                 <path d="M1 1l5 5 5-5" />

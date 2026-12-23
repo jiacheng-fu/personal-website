@@ -392,6 +392,21 @@ export default function RagSection({ active, boot = 0, leaving = 0 }: { active: 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [confirming]);
+  /* Focus goes into the question when it opens - from the keyboard, it used to
+     open somewhere behind the focus and could only be found by tabbing on -
+     and back to whatever opened it when it closes, if that is still there. */
+  const optinRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!confirming) return;
+    const from = document.activeElement as HTMLElement | null;
+    optinRef.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    return () => {
+      /* only if the focus went down with the dialog: a click elsewhere, or a
+         button that moved it on purpose, keeps where it went */
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (lost && from?.isConnected) from.focus({ preventScroll: true });
+    };
+  }, [confirming]);
   /* documents the visitor has fed in this session */
   const [fed, setFed] = useState(0);
   const [ingested, setIngested] = useState<string | null>(null);
@@ -1028,7 +1043,7 @@ export default function RagSection({ active, boot = 0, leaving = 0 }: { active: 
 
       {/* the opt-in, said plainly before anything is fetched */}
       {confirming && (
-        <div className="a2-optin" role="dialog" aria-label="Turn on the LLM">
+        <div className="a2-optin" role="dialog" aria-label="Turn on the LLM" ref={optinRef}>
           <p className="a2-optin__head">TURN ON THE LLM?</p>
           <p>
             THE GENERATION STEP OF THE RAG PIPELINE: A SMALL LANGUAGE MODEL ({backend.name}) WRITES EACH ANSWER FROM
@@ -1080,7 +1095,13 @@ export default function RagSection({ active, boot = 0, leaving = 0 }: { active: 
          growing, so the terminal handoff clears it rather than typing over it */
       data-busy={performing && !answer?.done ? "" : undefined}
     >
-      <p className="section__label">Ask the machine</p>
+      <h2 className="section__label">Ask the machine</h2>
+      {/* The answer types itself onto the glass a few characters at a time,
+          which a screen reader would either miss or read in fragments. The
+          finished answer is said once, here. */}
+      <p className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {answer?.done ? answer.text : ""}
+      </p>
 
       <div className="rag__scene">
         <Apple2Front led={status.led} active={active} screen={screen} {...frameProps} />

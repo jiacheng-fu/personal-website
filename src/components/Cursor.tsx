@@ -13,8 +13,21 @@ export default function Cursor() {
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
-    if (window.matchMedia("(pointer: fine)").matches) setEnabled(true);
+    /* Not in a forced-colours mode (Windows High Contrast): there the system
+       repaints the crosshair's strokes and it can vanish outright, and anyone
+       using that mode has chosen their own pointer. */
+    if (window.matchMedia("(pointer: fine)").matches && !window.matchMedia("(forced-colors: active)").matches) setEnabled(true);
   }, []);
+
+  /* The native pointer is hidden only while this one is actually drawn
+     (index.css: html.has-cursor). It used to be hidden by CSS alone, so a page
+     whose script never ran - or never got this far - had no pointer at all. */
+  useEffect(() => {
+    if (!enabled) return;
+    const root = document.documentElement;
+    root.classList.add("has-cursor");
+    return () => root.classList.remove("has-cursor");
+  }, [enabled]);
 
   useEffect(() => {
     const c = el.current;

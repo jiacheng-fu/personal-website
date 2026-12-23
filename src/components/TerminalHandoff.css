@@ -348,8 +348,12 @@
 
 /* The index lends its titles to the overlay for the trip back into the glass;
    without this both would be on screen at once for the whole flight. */
-.wx.is-lifting .wx__title {
+/* (doubled class: it must outrank WorkIndex.css's selected-row and focus
+   rules, which set the title's own opacity since 2026-12-23, and it must not
+   fade - a fade would put both on screen for the length of it) */
+.wx.wx.is-lifting .wx__title {
   opacity: 0;
+  transition: none;
 }
 
 /* Coming back, the scrollback and the new prompt only appear once the room is
