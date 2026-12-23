@@ -7,7 +7,7 @@
 import { createRequire } from "module";
 import fs from "fs";
 import { execFileSync } from "child_process";
-const require = createRequire("/Users/brianfu/Desktop/Personal Website/package.json");
+const require = createRequire(import.meta.url);
 const pw = require("playwright-core");
 const [, , ENGINE = "chromium", BASE = "http://localhost:4183/", OUT = ".", SUITE = "sweep", SHARD = "0/1"] = process.argv;
 const [K, N] = SHARD.split("/").map(Number);

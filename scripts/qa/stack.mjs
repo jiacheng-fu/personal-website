@@ -3,7 +3,7 @@
 //   node stack.mjs <baseURL> <outDir>
 import { createRequire } from "module";
 import fs from "fs";
-const require = createRequire("/Users/brianfu/Desktop/Personal Website/package.json");
+const require = createRequire(import.meta.url);
 const pw = require("playwright-core");
 const [, , BASE, OUT] = process.argv;
 fs.mkdirSync(OUT, { recursive: true });

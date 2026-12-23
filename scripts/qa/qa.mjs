@@ -1,7 +1,7 @@
 // Transition QA, any engine:  node qa.mjs <chromium|webkit|firefox> <baseURL> <outDir> [suites...]
 import { createRequire } from "module";
 import fs from "fs";
-const require = createRequire("/Users/brianfu/Desktop/Personal Website/package.json");
+const require = createRequire(import.meta.url);
 const pw = require("playwright-core");
 const [, , ENGINE = "chromium", BASE = "http://localhost:4180/", OUT = ".", ...ONLY] = process.argv;
 const want = (s) => !ONLY.length || ONLY.includes(s);
@@ -231,5 +231,6 @@ if (want("soak") && ENGINE === "chromium") {
 }
 await browser.close();
 const bad = results.filter((r) => !r.ok);
+fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(`${OUT}/results-${ENGINE}.json`, JSON.stringify(results, null, 2));
 console.log(`\n[${ENGINE}] ${results.length - bad.length}/${results.length} passed`);

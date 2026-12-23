@@ -7,7 +7,7 @@
 import { createRequire } from "module";
 import fs from "fs";
 import { execFileSync } from "child_process";
-const require = createRequire("/Users/brianfu/Desktop/Personal Website/package.json");
+const require = createRequire(import.meta.url);
 const pw = require("playwright-core");
 const [, , BASE = "http://localhost:4187/", OUT = "hammer", FILTER = ""] = process.argv;
 fs.mkdirSync(`${OUT}/film`, { recursive: true });
@@ -184,7 +184,12 @@ const toCraft = async (p) => { await p.keyboard.press("ArrowDown"); await sleep(
 const toAskByClip = async (p) => { await toCraft(p); await p.keyboard.press("ArrowDown"); await sleep(SETTLE); };
 /* the arrival clip still fading holds the nav (by design); a real visitor's
    key in that window is ignored, so setups wait it out before pressing */
-const clipGone = (p) => p.waitForFunction(() => !document.querySelector(".transition.is-on"), null, { timeout: 15000 });
+/* ...and the nav is held for 420 ms AFTER the overlay's class goes
+   (TransitionPlayer hide(): the held frame is still fading). Measured
+   2026-12-23: a key 0-300 ms after the class went was ignored every time, one
+   at 450 ms answered every time. The setups used to press inside that hold -
+   three "failures" that were the site doing what it is meant to. */
+const clipGone = async (p) => { await p.waitForFunction(() => !document.querySelector(".transition.is-on"), null, { timeout: 15000 }); await sleep(460); };
 const machineReady = async (p) => { await p.waitForSelector(".rag.is-booting", { timeout: 30000 }).catch(() => {}); await p.waitForSelector(".rag:not(.is-booting) .a2-prompt input", { timeout: 30000 }); };
 const toAskSettled = async (p) => { await dot(p, 2); await machineReady(p); await sleep(800); };
 const toWork = async (p) => { await toAskSettled(p); await p.keyboard.press("ArrowDown"); await sleep(SETTLE); };
@@ -198,7 +203,9 @@ await hit("kb->machine: leave while a key's caption is showing", { setup: async 
 
 /* ---- 2 -> 1: the reverse clip, leaving the machine in every state ---- */
 for (const [label, setup] of [
-  ["machine still warming (tube off)", async (p) => { await toCraft(p); await p.keyboard.press("ArrowDown"); await p.waitForSelector(".a2-crt--off", { timeout: 20000 }); await clipGone(p); }],
+  /* the tube is only OFF under the clip and for ~120 ms after it, all of it
+     inside the hold above: the first moment a visitor can leave, it is warming */
+  ["machine still warming (first moment the nav answers)", async (p) => { await toCraft(p); await p.keyboard.press("ArrowDown"); await p.waitForSelector(".rag.is-booting", { timeout: 20000 }); await clipGone(p); }],
   ["boot menu typing", async (p) => { await toCraft(p); await p.keyboard.press("ArrowDown"); await p.waitForSelector(".a2-boot--typing", { timeout: 20000 }); await sleep(300); }],
   ["answer mid-scan", async (p) => { await toAskSettled(p); await ask(p, "tell me about axle"); await sleep(1500); }],
   ["opt-in open", async (p) => { await toAskSettled(p); await p.locator(".a2-llm").first().click(); await p.waitForSelector(".a2-optin"); }],
@@ -209,8 +216,8 @@ for (const [label, setup] of [
 
 /* ---- 2 -> 3: the handoff, leaving the machine in every state ---- */
 for (const [label, setup] of [
-  ["tube just off", async (p) => { await toCraft(p); await p.keyboard.press("ArrowDown"); await p.waitForSelector(".a2-crt--off", { timeout: 20000 }); await clipGone(p); await sleep(200); }],
-  ["tube warming", async (p) => { await toCraft(p); await p.keyboard.press("ArrowDown"); await p.waitForSelector(".a2-crt--bloom", { timeout: 20000 }); await clipGone(p); await sleep(200); }],
+  ["tube warming (first moment the nav answers)", async (p) => { await toCraft(p); await p.keyboard.press("ArrowDown"); await p.waitForSelector(".rag.is-booting", { timeout: 20000 }); await clipGone(p); }],
+  ["tube warming, a beat later", async (p) => { await toCraft(p); await p.keyboard.press("ArrowDown"); await p.waitForSelector(".a2-crt--bloom", { timeout: 20000 }); await clipGone(p); await sleep(150); }],
   ["menu typing, early", async (p) => { await toCraft(p); await p.keyboard.press("ArrowDown"); await p.waitForSelector(".a2-boot--typing", { timeout: 20000 }); await sleep(100); }],
   ["menu typing, late", async (p) => { await toCraft(p); await p.keyboard.press("ArrowDown"); await p.waitForSelector(".a2-boot--typing", { timeout: 20000 }); await sleep(1100); }],
   ["dot-jump boot", async (p) => { await dot(p, 2); await p.waitForSelector(".a2-boot--typing", { timeout: 20000 }); await sleep(500); }],

@@ -2,7 +2,7 @@
 //   node fast.mjs <engine> <baseURL> <outDir> <suite...>   suites: fast optin reload
 import { createRequire } from "module";
 import fs from "fs";
-const require = createRequire("/Users/brianfu/Desktop/Personal Website/package.json");
+const require = createRequire(import.meta.url);
 const pw = require("playwright-core");
 const [, , ENGINE = "chromium", BASE = "http://localhost:4184/", OUT = ".", ...ONLY] = process.argv;
 const want = (s) => !ONLY.length || ONLY.includes(s);
@@ -67,6 +67,10 @@ function problemsOf(s, expectIdx) {
 async function live(p) {
   const s = await state(p);
   const dir = s.idx < 4 ? "ArrowDown" : "ArrowUp";
+  /* a long answer on the machine's screen reads on before the page turns
+     (useSectionNav onKey): with text left to scroll, the first presses move
+     the text, by design. Put it at its end so one press is a page turn. */
+  await p.evaluate((down) => { const m = document.querySelector(".panel.is-active [data-scroll-zone] [data-scroll-main]"); if (m) m.scrollTop = down ? m.scrollHeight : 0; }, dir === "ArrowDown");
   await p.keyboard.press(dir); await sleep(SETTLE);
   const a = (await state(p)).idx;
   if (a === s.idx) return [`nav did not answer ${dir} (stuck lock?)`];

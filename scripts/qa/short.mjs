@@ -1,5 +1,5 @@
 import { createRequire } from "module";
-const require = createRequire("/Users/brianfu/Desktop/Personal Website/package.json");
+const require = createRequire(import.meta.url);
 const pw = require("playwright-core");
 const b = await pw.chromium.launch({ headless: true, channel: "chrome" });
 for (const [w, h, touch] of [[640, 400], [844, 390, 1], [720, 480], [1366, 500], [1920, 1080], [2560, 1305]]) {

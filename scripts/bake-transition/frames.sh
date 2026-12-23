@@ -3,7 +3,7 @@
 # own filter graph (speed, lift, scale, fps, the two cross-fades and the
 # machine still), written out as RGB PNGs instead of encoded.
 set -euo pipefail
-cd "/Users/brianfu/Desktop/Personal Website"
+cd "$(dirname "$0")/../.."
 OUT="${1:-node_modules/.cache/bake/src}"
 mkdir -p "$OUT"
 A=media/drafts/A3-4k.mp4

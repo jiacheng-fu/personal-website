@@ -1,5 +1,5 @@
 import { createRequire } from "module";
-const require = createRequire("/Users/brianfu/Desktop/Personal Website/package.json");
+const require = createRequire(import.meta.url);
 const { chromium } = require("playwright-core");
 const URL = process.argv[2];
 const b = await chromium.launch({ headless: true, channel: "chrome" });
