@@ -84,7 +84,7 @@ function Panel({
 
 /* ------------------------------- sections -------------------------------- */
 
-function KeyboardScene({ active, skipIntro, parkStanding }: { active: boolean; skipIntro: boolean; parkStanding: boolean }) {
+function KeyboardScene({ active, skipIntro, parkStanding, eager }: { active: boolean; skipIntro: boolean; parkStanding: boolean; eager: boolean }) {
   const sceneRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -126,7 +126,7 @@ function KeyboardScene({ active, skipIntro, parkStanding }: { active: boolean; s
   return (
     <div className="section shell field-section" ref={sceneRef}>
       <h2 className="section__label">What I work in</h2>
-      <KeyboardSection skills={skills} active={active} skipIntro={skipIntro} parkStanding={parkStanding} onLight={handleLight} />
+      <KeyboardSection skills={skills} active={active} skipIntro={skipIntro} parkStanding={parkStanding} eager={eager} onLight={handleLight} />
       <p className="field-note">
         Every key is something I&rsquo;ve shipped with.{" "}
         <span className="dim">{typeof window !== "undefined" && !window.matchMedia("(hover: hover)").matches ? "Tap one." : "Hover one."}</span>
@@ -195,7 +195,11 @@ export default function App() {
       p.whenReady(src).then(() => true),
       new Promise<boolean>((r) => window.setTimeout(() => r(false), ms)),
     ]);
+  /* any move at all has started: the keyboard stops waiting for the hero's
+     intro and builds now (KeyboardSection, HERO_SETTLED_MS) */
+  const [moved, setMoved] = useState(false);
   const gate = useCallback((from: number, to: number) => {
+    setMoved(true);
     /* The 2D cuts need no clip, so they only follow the Motion switch, not
        the clips' aspect and size rules. Adjacent moves only: a progress-dot
        jump, or the elevator's ride to the top, stays as it was. */
@@ -777,7 +781,7 @@ export default function App() {
           <Panel id="craft" label={SECTION_NAMES[1]} active={index === 1} className="panel--void">
             {/* parkStanding: from below the keyboard, the next visit arrives from below and skips the intro */}
             {/* reduced motion: always the arrival from below - lit, standing, no theatre */}
-            <KeyboardScene active={index === 1} skipIntro={kbFromBelow.current || !!reduce} parkStanding={index > 1 || !!reduce} />
+            <KeyboardScene active={index === 1} skipIntro={kbFromBelow.current || !!reduce} parkStanding={index > 1 || !!reduce} eager={moved || index !== 0} />
           </Panel>
 
           <Panel id="ask" label={SECTION_NAMES[2]} active={index === 2}>
@@ -785,7 +789,7 @@ export default function App() {
           </Panel>
 
           <Panel id="work" label={SECTION_NAMES[3]} active={index === 3} className="panel--work">
-            <WorkIndex active={index === 3} handed={handed} lifting={lifting} />
+            <WorkIndex active={index === 3} near={index >= 2} handed={handed} lifting={lifting} />
           </Panel>
 
           <Panel id="contact" label={SECTION_NAMES[4]} active={index === 4} className="panel--sheet">

@@ -129,6 +129,13 @@ body {
 [data-scroll-main] {
   touch-action: pan-y pinch-zoom;
 }
+/* Zoomed in by a pinch (useSectionNav sets the class): one finger moves the
+   zoomed view around, as on any page. The page under it still does not
+   scroll - only the view over it moves. */
+html.is-zoomed {
+  touch-action: pan-x pan-y pinch-zoom;
+  overflow: hidden;
+}
 /* iOS zooms the page into any field set under 16px when it is focused, and
    leaves it zoomed: the machine's prompt on a narrow phone was 15px */
 @media (hover: none) {

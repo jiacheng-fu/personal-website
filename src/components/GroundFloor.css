@@ -149,6 +149,48 @@
   }
 }
 
+/* "Tap a note to read it": the pager note's own dress (App.css), said once
+   where the board is small (GroundFloor.tsx, THE SMALL BOARD) */
+.nb__tip {
+  position: absolute;
+  z-index: 40;
+  left: 50%;
+  bottom: clamp(0.9rem, 3vh, 1.6rem);
+  margin: 0;
+  padding: 7px 10px;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #0e0e0e;
+  border: 1px solid #fff;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  pointer-events: none;
+  transition: opacity 0.25s ease-out, transform 0.25s ease-out;
+}
+.nb__tip.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.nb__tipMouse,
+.touch-ui .nb__tipTouch {
+  display: inline;
+}
+.nb__tipTouch,
+.touch-ui .nb__tipMouse {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb__tip {
+    transition: none;
+  }
+}
+
 /* push-pins: a glossy head and its shadow on the cork */
 .nb__pin {
   position: absolute;

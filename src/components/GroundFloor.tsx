@@ -46,6 +46,7 @@ function Item({
   zoom,
   onPick,
   label,
+  plain = false,
 }: {
   x: number;
   y: number;
@@ -62,6 +63,9 @@ function Item({
   /** makes the item a button that picks it up (Polaroids) */
   onPick?: (el: HTMLDivElement) => void;
   label?: string;
+  /** it has links of its own inside, so it cannot also be a button: a click
+   *  on its paper still picks it up, and its links stay what Tab reaches */
+  plain?: boolean;
 }) {
   const style = {
     "--x": x,
@@ -82,12 +86,16 @@ function Item({
     <div
       className={`nb__item nb__item--pick ${zoom ? "is-zoomed" : ""} ${className}`}
       style={style}
-      role="button"
-      tabIndex={0}
-      aria-pressed={!!zoom}
+      {...(plain ? {} : { role: "button", tabIndex: 0, "aria-pressed": !!zoom })}
       data-cursor="hover"
-      onClick={(e) => onPick(e.currentTarget)}
+      onClick={(e) => {
+        /* a link or a button on the note is itself, not the note */
+        const inner = (e.target as Element).closest("a, button");
+        if (inner && inner !== e.currentTarget) return;
+        onPick(e.currentTarget);
+      }}
       onKeyDown={(e) => {
+        if (plain || e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onPick(e.currentTarget);
@@ -99,7 +107,7 @@ function Item({
           the glasshouse photo") that hid the caption a sighted visitor reads,
           so voice control could not find it by those words; aria-pressed says
           whether it is held up. */}
-      <span className="visually-hidden">{`Enlarge ${label}:`}</span>
+      {!plain && <span className="visually-hidden">{`Enlarge ${label}:`}</span>}
       {children}
     </div>
   );
@@ -141,10 +149,51 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
     const cy = b.top + el.offsetTop + el.offsetHeight / 2;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    /* as big as fits: most of the height, never more than half the width */
-    const s = Math.min((vh * 0.8) / el.offsetHeight, (vw * 0.5) / el.offsetWidth);
+    /* as big as fits: most of the height, never more than half the width -
+       or, on the small board, nearly all of it (half a phone's width left a
+       note's type as unreadable as it was on the cork) */
+    const s = Math.min((vh * 0.8) / el.offsetHeight, (vw * (small ? 0.92 : 0.5)) / el.offsetWidth);
     setZoom({ key, dx: vw / 2 - cx, dy: vh / 2 - cy, s });
+    setTip(false);
   };
+  /* THE SMALL BOARD (2026-12-23). Everything on the board is sized off the
+     board, so on a phone - and in a small window - the notes' type is 4 to
+     8px: Lighthouse counted under half the page's text as legible, and the
+     flyer that says what Brian is looking for was 6.5px. Where the board's
+     base type falls under 11px every note comes off its pin like the
+     Polaroids do, and a line says so once. At desktop size nothing changes:
+     the notes read where they hang, and only the photos pick up. */
+  const boardRef = useRef<HTMLDivElement>(null);
+  const [small, setSmall] = useState(false);
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => setSmall(parseFloat(getComputedStyle(el).fontSize) < 11);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const note = (key: string) => (small ? { zoom: held(key), onPick: pick(key) } : {});
+  const [tip, setTip] = useState(false);
+  useEffect(() => {
+    if (!active || !small) {
+      setTip(false);
+      return;
+    }
+    try {
+      if (sessionStorage.getItem("board:taught")) return;
+      sessionStorage.setItem("board:taught", "1");
+    } catch {
+      /* private mode: it shows again next visit to the board, no harm */
+    }
+    const on = window.setTimeout(() => setTip(true), 900);
+    const off = window.setTimeout(() => setTip(false), 6500);
+    return () => {
+      window.clearTimeout(on);
+      window.clearTimeout(off);
+    };
+  }, [active, small]);
   useEffect(() => {
     if (!zoom) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setZoom(null);
@@ -199,7 +248,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
   return (
     <div className={`section shell nb ${active ? "is-in" : ""}`}>
       <div className="nb__stage">
-        <div className="nb__board">
+        <div className="nb__board" ref={boardRef}>
           {/* the board dims behind a picked-up Polaroid; clicking it puts it back */}
           {zoom && <div className="nb__dim" onClick={() => setZoom(null)} aria-hidden="true" />}
           {/* a few spare pins, as every board has */}
@@ -229,7 +278,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
 
           {/* his name, the long way */}
-          <Item x={52} y={530} w={240} r={3} p={[55, 505, 3]} className="nb__hello">
+          <Item x={52} y={530} w={240} r={3} p={[55, 505, 3]} className="nb__hello" {...note("hello")} label="the name badge">
             <p className="nb__helloHead">
               <b>Hello</b>
               <span>my name is</span>
@@ -241,7 +290,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
 
           {/* the observation deck */}
-          <Item x={30} y={790} w={330} r={-3} p={[45, 1300, -3]} className="nb__ticket">
+          <Item x={30} y={790} w={330} r={-3} p={[45, 1300, -3]} className="nb__ticket" {...note("ticket")} label="the ticket">
             <Tape x="50%" y="2%" r={-3} w={90} />
             <div className="nb__ticketMain">
               <span className="nb__ticketKicker">Admit one</span>
@@ -257,7 +306,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
 
           {/* directed by, written by, stunt head */}
-          <Item x={372} y={46} w={390} r={2.5} p={[350, 50, 2.5]} className="nb__clap">
+          <Item x={372} y={46} w={390} r={2.5} p={[350, 50, 2.5]} className="nb__clap" {...note("clap")} label="the clapperboard">
             <PinHead c="white" at={86} />
             <div className="nb__clapStick" aria-hidden />
             <div className="nb__clapBody">
@@ -279,14 +328,14 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
 
           {/* bugs */}
-          <Item x={362} y={420} w={165} r={-7} p={[770, 365, 5]} className="nb__sticky nb__sticky--yellow">
+          <Item x={362} y={420} w={165} r={-7} p={[770, 365, 5]} className="nb__sticky nb__sticky--yellow" {...note("bugs")} label="the yellow note">
             <p>
               <small>bugs:</small> also Brian
             </p>
           </Item>
 
           {/* a fortune */}
-          <Item x={828} y={500} w={225} r={5} p={[575, 925, 5]} className="nb__fortune">
+          <Item x={828} y={500} w={225} r={5} p={[575, 925, 5]} className="nb__fortune" {...note("fortune")} label="the fortune">
             <p>You will scroll back up.</p>
             <span>Lucky numbers: 46 · {TOP_FT}</span>
           </Item>
@@ -313,7 +362,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
 
           {/* special thanks */}
-          <Item x={372} y={750} w={330} r={1.5} p={[40, 1065, 1.5]} className="nb__notebook">
+          <Item x={372} y={750} w={330} r={1.5} p={[40, 1065, 1.5]} className="nb__notebook" {...note("thanksNote")} label="the notebook page">
             <Tape x="18%" y="4%" r={-8} w={80} />
             <p>
               <small>special thanks:</small>
@@ -323,7 +372,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
 
           {/* sound design */}
-          <Item x={722} y={786} w={160} r={-4} p={[420, 1330, -4]} className="nb__sticky nb__sticky--pink">
+          <Item x={722} y={786} w={160} r={-4} p={[420, 1330, -4]} className="nb__sticky nb__sticky--pink" {...note("sound")} label="the pink note">
             <p>
               <small>sound design:</small> none
               <br />
@@ -332,7 +381,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
 
           {/* the machine, its understudy */}
-          <Item x={808} y={50} w={395} r={-2} p={[345, 372, -2]} className="nb__card nb__cast">
+          <Item x={808} y={50} w={395} r={-2} p={[345, 372, -2]} className="nb__card nb__cast" {...note("cast")} label="the cast list">
             <PinHead c="blue" at={12} />
             <h3>Cast</h3>
             <p>
@@ -348,7 +397,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
 
           {/* the keyboard */}
-          <Item x={826} y={252} w={200} r={5} p={[330, 550, 5]} className="nb__kraft">
+          <Item x={826} y={252} w={200} r={5} p={[330, 550, 5]} className="nb__kraft" {...note("kraft")} label="the keyboard note">
             <Tape x="50%" y="3%" r={4} w={100} />
             <span className="nb__keycap" aria-hidden>
               <span>46</span>
@@ -359,7 +408,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
 
           {/* the to-do list */}
-          <Item x={884} y={596} w={272} r={-3} p={[300, 805, -3]} className="nb__todo">
+          <Item x={884} y={596} w={272} r={-3} p={[300, 805, -3]} className="nb__todo" {...note("todo")} label="the to-do list">
             <PinHead c="red" at={50} />
             <p className="nb__todoHead">to do:</p>
             <ul>
@@ -374,7 +423,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
 
           {/* the flyer, with tabs to tear off */}
-          <Item x={1052} y={232} w={250} r={-2} p={[560, 560, -2]} className="nb__flyer">
+          <Item x={1052} y={232} w={250} r={-2} p={[560, 560, -2]} className="nb__flyer" {...note("flyer")} plain>
             <PinHead c="yellow" at={50} />
             <p className="nb__flyerKicker">Now accepting</p>
             <p className="nb__flyerHead">2027 internships</p>
@@ -441,7 +490,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
 
           {/* the elevator's certificate, taped under its panel */}
-          <Item x={1508} y={390} w={232} r={2} p={[750, 860, 2]} z={3} className="nb__slip">
+          <Item x={1508} y={390} w={232} r={2} p={[750, 860, 2]} z={3} className="nb__slip" {...note("slip")} label="the certificate">
             <Tape x="50%" y="0%" r={-2} w={70} />
             <h3>Certificate of operation</h3>
             <p>capacity: 1 recruiter</p>
@@ -454,7 +503,7 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
 
           {/* the attributions the site owes */}
-          <Item x={1172} y={668} w={350} r={2.5} p={[410, 1115, 2.5]} className="nb__card nb__thanks">
+          <Item x={1172} y={668} w={350} r={2.5} p={[410, 1115, 2.5]} className="nb__card nb__thanks" {...note("credits")} plain>
             <Tape x="8%" y="6%" r={-35} w={80} />
             <Tape x="92%" y="6%" r={35} w={80} />
             <h3>Borrowed, with thanks</h3>
@@ -486,6 +535,12 @@ export default function GroundFloor({ active, onRideUp }: { active: boolean; onR
           </Item>
         </div>
       </div>
+
+      {/* said once, on the small board: the notes come off their pins */}
+      <p className={`nb__tip${tip ? " is-on" : ""}`} aria-hidden="true">
+        <span className="nb__tipTouch">Tap</span>
+        <span className="nb__tipMouse">Click</span> a note to read it
+      </p>
 
       {/* the jump to the top happens behind a quick fade */}
       {(ride === "leaving" || ride === "arriving") &&

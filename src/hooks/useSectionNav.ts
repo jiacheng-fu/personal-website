@@ -117,6 +117,14 @@ const wheelPx = (e: WheelEvent) => e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaM
 const EDGE_HINT_MS = 2800;
 /* touch: how far a swipe travels before the page turns under the finger */
 const SWIPE_EARLY = 56; // px
+/* ZOOMED IN (2026-12-23). A pinch is how a phone reads small type, and the nav
+   used to cancel it with every other finger movement: no zoom anywhere, and a
+   pinch whose first finger travelled far enough turned the page instead. Two
+   fingers are never the nav's (onTouchStart/onTouchMove), and while the page
+   is zoomed in a drag or a wheel moves the zoomed view around, as on any
+   page: nothing turns, nothing is cancelled, and nothing is realigned until
+   the zoom is let go (html.is-zoomed, index.css, allows the pan). */
+const zoomedIn = () => (window.visualViewport?.scale ?? 1) > 1.02;
 
 /** `instant`: every move is a cut, never a glide (prefers-reduced-motion). */
 export function useSectionNav(count: number, enabled: boolean, gate?: Gate, instant = false) {
@@ -273,6 +281,7 @@ export function useSectionNav(count: number, enabled: boolean, gate?: Gate, inst
       /* Ctrl + wheel is a zoom, and a trackpad pinch arrives as exactly that:
          it was flipping sections and blocking the browser's zoom. */
       if (e.ctrlKey) return;
+      if (zoomedIn()) return; // the wheel moves the zoomed view (ZOOMED IN, above)
       const box = boxOf(e.target);
       if (box && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // sideways in a box is the box's
       const abs = Math.abs(e.deltaY);
@@ -401,7 +410,15 @@ export function useSectionNav(count: number, enabled: boolean, gate?: Gate, inst
     let boxMoved = false;
     /* this swipe has already turned the page (see onTouchMove) */
     let turned = false;
+    /* this gesture has had two fingers down: a pinch, the browser's, to the
+       last finger up (ZOOMED IN, above) */
+    let pinch = false;
     const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        pinch = true;
+        return;
+      }
+      pinch = false;
       touchY = lastY = e.touches[0].clientY;
       touchX = e.touches[0].clientX;
       touchAt = performance.now();
@@ -416,6 +433,8 @@ export function useSectionNav(count: number, enabled: boolean, gate?: Gate, inst
        notes, is not one. */
     const isSwipe = (dy: number, dx: number, min: number) => Math.abs(dy) >= min && Math.abs(dy) >= Math.abs(dx) * 1.2;
     const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length > 1) pinch = true;
+      if (pinch || zoomedIn()) return;
       const y = e.touches[0]?.clientY ?? lastY;
       const dy = lastY - y; // > 0: the finger goes up, the content down
       lastY = y;
@@ -447,6 +466,7 @@ export function useSectionNav(count: number, enabled: boolean, gate?: Gate, inst
        machine's screen does not turn the page (above): it shows where to go
        instead. */
     const onTouchEnd = (e: TouchEvent) => {
+      if (pinch || zoomedIn()) return;
       const dy = touchY - (e.changedTouches[0]?.clientY ?? touchY);
       const dx = touchX - (e.changedTouches[0]?.clientX ?? touchX);
       if (turned || boxMoved || busy.current || !isSwipe(dy, dx, 40)) return;
@@ -486,6 +506,12 @@ export function useSectionNav(count: number, enabled: boolean, gate?: Gate, inst
     };
     const onFocusOut = () => window.setTimeout(() => !typing() && goTo(indexRef.current, false), 120);
     const onResize = () => {
+      /* a pinch resizes the visual viewport on every frame of it: that is not
+         the layout changing. The page is put back on its section when the
+         zoom is let go (this same handler, at scale 1). */
+      const zoomed = zoomedIn();
+      document.documentElement.classList.toggle("is-zoomed", zoomed);
+      if (zoomed) return;
       if (typing()) return;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() =>
@@ -512,7 +538,7 @@ export function useSectionNav(count: number, enabled: boolean, gate?: Gate, inst
        to whichever section the page had got nearest to. */
     let drift = 0;
     const follow = () => {
-      if (typing()) return;
+      if (typing() || zoomedIn()) return;
       /* mid-move: look again once it is over, or focus tabbed onward during
          the move is never followed (the page ended on contact, dot on work) */
       if (busy.current || isClipBusy() || isNavLocked()) {
@@ -563,6 +589,7 @@ export function useSectionNav(count: number, enabled: boolean, gate?: Gate, inst
       document.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("fullscreenchange", onResize);
       window.visualViewport?.removeEventListener("resize", onResize);
+      document.documentElement.classList.remove("is-zoomed");
       cancelAnimationFrame(raf);
     };
   }, [enabled, goTo, count]);

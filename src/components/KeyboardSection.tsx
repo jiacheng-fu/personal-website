@@ -17,6 +17,14 @@ import SkillField from "./SkillField";
    anyone who never scrolls this far. */
 const Keyboard3D = lazy(() => import("./Keyboard3D"));
 
+/* The hero's name finishes rising about 2.7 s after the page mounts (Hero.tsx:
+   0.2 + 1.1 + 0.25 s of stagger, 1.15 s of rise). The board used to be fetched
+   and built at once - it sits one screen below the hero, inside the observer's
+   margin - and building it froze the page for about half a second of a
+   mid-range phone's time in the middle of that rise (measured 2026-12-23, 4x
+   CPU). It waits for the name now, then takes the first idle moment. */
+const HERO_SETTLED_MS = 3200;
+
 function webglAvailable() {
   try {
     const c = document.createElement("canvas");
@@ -31,6 +39,7 @@ export default function KeyboardSection({
   active = false,
   skipIntro = false,
   parkStanding = false,
+  eager = false,
   onLight,
 }: {
   skills: string[];
@@ -40,10 +49,26 @@ export default function KeyboardSection({
   skipIntro?: boolean;
   /** the pose to hold while off-screen: standing if the next visit comes from below */
   parkStanding?: boolean;
+  /** the visitor is leaving the hero, or never was on it: build the board now */
+  eager?: boolean;
   onLight?: (on: boolean) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const [load, setLoad] = useState(false);
+  const [near, setNear] = useState(false);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    let idle = 0;
+    const t = window.setTimeout(() => {
+      const ric = window.requestIdleCallback;
+      if (ric) idle = ric(() => setSettled(true), { timeout: 1200 });
+      else setSettled(true);
+    }, HERO_SETTLED_MS);
+    return () => {
+      window.clearTimeout(t);
+      if (idle) window.cancelIdleCallback?.(idle);
+    };
+  }, []);
+  const load = near && (settled || eager || active);
   const [visible, setVisible] = useState(false);
   const [failed, setFailed] = useState(false);
   const reduce = useReducedMotion();
@@ -61,7 +86,7 @@ export default function KeyboardSection({
     const preload = new IntersectionObserver(
       ([e]) => {
         if (e.isIntersecting) {
-          setLoad(true);
+          setNear(true);
           preload.disconnect();
         }
       },

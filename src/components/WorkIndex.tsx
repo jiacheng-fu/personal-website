@@ -23,10 +23,13 @@ const pad = (n: number) => String(n + 1).padStart(2, "0");
 
 export default function WorkIndex({
   active,
+  near = false,
   handed = false,
   lifting = false,
 }: {
   active: boolean;
+  /** this section or the one before it is on screen: fetch the first reel */
+  near?: boolean;
   /** Arrived via the terminal handoff, which has already flown the titles into
    *  position and is cross-fading off them. Replaying the row entrance under
    *  that puts moving text behind still text - the "jar" at the join. The rows
@@ -40,6 +43,14 @@ export default function WorkIndex({
   lifting?: boolean;
 }) {
   const reduce = useReducedMotion();
+  /* The first project's reel and poster are not asked for until the visitor
+     is one section away (or lands here). `autoPlay` overrides preload="none",
+     so the clip - 3.7 MB - used to download behind the hero for everyone,
+     including a phone that never got this far. Once warm, it stays. */
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    if (near || active) setWarm(true);
+  }, [near, active]);
   const [i, setI] = useState(0);
   const shown = projects[i];
   const media = !!(shown.reel.clip || shown.reel.still);
@@ -69,7 +80,7 @@ export default function WorkIndex({
     });
     io.observe(v);
     return () => io.disconnect();
-  }, [clip]);
+  }, [clip, warm]);
 
   return (
     <div className={`section shell wx ${handed ? "is-handed" : ""} ${lifting ? "is-lifting" : ""}`}>
@@ -126,7 +137,11 @@ export default function WorkIndex({
           {/* The selected number, blown up and pushed almost all the way back.
               It is the only thing that tells you WHERE you are once the rows
               scroll out of the corner of your eye. */}
-          {media ? (
+          {media && !warm ? (
+            <div className="wx__frame" aria-hidden="true">
+              <span className="wx__frameNum">{pad(i)}</span>
+            </div>
+          ) : media ? (
             <div className="wx__frame" aria-hidden="true">
               {/* `key` on the element, not just the parent: without it React
                   reuses the same <video> node across projects and the browser

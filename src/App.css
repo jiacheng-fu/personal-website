@@ -641,7 +641,9 @@
      so the fit solver is not left with dead space above and below. */
   aspect-ratio: 16 / 9;
   max-height: 66vh;
-  touch-action: pan-y;
+  /* pinch-zoom too: without it a pinch that began on the board did nothing,
+     and a visitor zoomed in over the board could not pinch back out */
+  touch-action: pan-y pinch-zoom;
 }
 
 .kb__canvas {
@@ -1056,9 +1058,12 @@ html {
   z-index: 60;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  /* 9px dot + 15px: 24px from one dot's centre to the next, the least two
+     small targets may sit apart (WCAG 2.5.8; it was 0.85rem, 22.6px) */
+  gap: 15px;
 }
 .dots__dot {
+  position: relative;
   width: 9px;
   height: 9px;
   padding: 0;
@@ -1072,6 +1077,15 @@ html {
   background: var(--accent);
   border-color: var(--accent);
   transform: scale(1.35);
+}
+/* the same dot, a 24px target: nothing drawn, only more of it to hit */
+.dots__dot::before {
+  content: "";
+  position: absolute;
+  inset: -7.5px;
+}
+.dots__dot.is-on::before {
+  inset: -4.4px; /* the current dot is drawn 1.35x: 24px again once scaled */
 }
 /* Each dot names its section on hover (a first-time visitor, 2026-11-26,
    was lost: five bare circles say nothing). Hidden until then, so nothing changes at
@@ -1391,18 +1405,27 @@ html {
   .dots__dot::before {
     content: "";
     position: absolute;
-    inset: -5px -6px -5px -16px;
+    inset: -7.5px -6px -7.5px -16px;
+  }
+  .dots__dot.is-on::before {
+    inset: -4.4px -4.4px -4.4px -11.9px;
   }
 }
 /* a phone: smaller, in the page's own right margin, clear of the content */
 @media (max-width: 640px) {
   .dots {
     right: 5px;
-    gap: 0.6rem;
+    gap: 17px; /* 7px dot + 17px: 24px centre to centre (was 0.6rem) */
   }
   .dots__dot {
     width: 7px;
     height: 7px;
+  }
+  .dots__dot::before {
+    inset: -8.5px -6px -8.5px -16px;
+  }
+  .dots__dot.is-on::before {
+    inset: -5.4px -4.4px -5.4px -11.9px;
   }
 }
 
