@@ -97,6 +97,19 @@ export const projects: Project[] = [
     stack: ["Python", "FastAPI", "AWS Lambda", "React"],
   },
   {
+    title: "Mustang Autonomy",
+    /* The real car on the real floor: one lap from the overhead camera's own
+       recording of 2026-12-23, at three times speed, while the network was
+       steering. The L / - / R boxes are that session's logged commands; the
+       green marker is the learned car finder run over the recording later. */
+    reel: { clip: "/reels/mustang.mp4", still: "/shots/mustang.jpg", poster: "/shots/mustang-f0.jpg" },
+    years: "2026 — now",
+    repo: "https://github.com/jiacheng-fu/mustang-autonomy",
+    blurb:
+      "A stock Bluetooth toy car that drives itself around a taped track. An overhead webcam finds the car, a small neural network picks the steering, and commands go out over a BLE protocol I reverse-engineered from the vendor's phone app. 32 laps on the real car so far.",
+    stack: ["Python", "PyTorch", "OpenCV", "Bluetooth LE"],
+  },
+  {
     title: "Project Horizon",
     reel: { clip: "/reels/horizon.mp4", still: "/shots/horizon.jpg", poster: "/shots/horizon-f0.jpg" },
     years: "2023 — now",

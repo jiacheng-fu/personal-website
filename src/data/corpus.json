@@ -1,10 +1,8 @@
 {
   "generated_from": [
-    "src/data/corpus.md",
-    "resume/Brian_Fu_Resume_2026-11.html",
-    "resume/Brian_Fu_Resume_Updated.html",
-    "src/data/content.ts",
-    "src/data/profile.json"
+    "src\\data\\corpus.md",
+    "src\\data\\content.ts",
+    "src\\data\\profile.json"
   ],
   "chunks": [
     {
@@ -73,110 +71,117 @@
     {
       "id": 9,
       "section": "Projects",
+      "title": "Mustang Autonomy",
+      "dates": "Dec 2026 - Present",
+      "text": "Mustang Autonomy is a self-driving project that Brian started in December 2026: a stock Bluetooth toy car, a Maisto Tech Ford Mustang, that drives itself around a track taped out on the floor. The car in Mustang Autonomy has no sensors and no computer of its own, so a laptop does everything: an overhead webcam watches the floor, software finds the car and the tape, and steering and throttle commands go to the car over Bluetooth Low Energy. Brian reverse-engineered the car's Bluetooth protocol from the vendor's phone app, because the car ships with no remote and no SDK. Mustang Autonomy's first controller is a classical tape follower, and a small convolutional neural network trained on that follower's laps now picks the steering on the real car, while the follower keeps the throttle and the safety stops. Mustang Autonomy has logged 32 laps on the real car so far. Mustang Autonomy also has a second neural network that finds the car in the camera frame, a simulator fitted to the real car's driving logs, and a sampling-based planner; those have run on recordings and in simulation, and are not yet in the driving loop. Mustang Autonomy is written in Python with PyTorch, OpenCV, and the bleak Bluetooth library. The Mustang Autonomy clip on this website is the overhead camera's own recording of one lap, at three times speed."
+    },
+    {
+      "id": 10,
+      "section": "Projects",
       "title": "Project Horizon",
       "dates": "Aug 2023 - Present",
       "text": "Project Horizon is a narrative exploration game that Brian has been building solo in C# and Unity since August 2023. Project Horizon is written in C# on the Unity engine. Brian owns Project Horizon's full development cycle: a branching storyline system with multiple outcomes, core mechanics, state management, player progression, and UX. Project Horizon has branching dialogue with voiceover sync, third-person traversal, and a life system. Project Horizon's 2.5D art direction is inspired by the look of Octopath Traveler, which Brian has never actually tried."
     },
     {
-      "id": 10,
+      "id": 11,
       "section": "Projects",
       "title": "Wild West Party Game",
       "dates": "Sep 2024",
       "text": "Wild West Party Game is a real-time multiplayer western party game that Brian built with a team in 24 hours at HowdyHack 2024, in September 2024. In Wild West Party Game, players join a lobby from their phones for drawing and prompt rounds, with AI-generated art. Brian's work on Wild West Party Game included its inter-scene mechanics, transitions, and UI, for a working multiplayer prototype with real-time connectivity across distinct client states. Wild West Party Game was built with Next.js, TypeScript, React, Socket.IO, Python, and OpenAI."
     },
     {
-      "id": 11,
+      "id": 12,
       "section": "Projects",
       "title": "DeskStats",
       "dates": "2026",
       "text": "DeskStats is a native desktop widget for Apple Silicon Macs that Brian built in 2026 with Swift, SwiftUI, AppKit, and IOKit. DeskStats shows per-core CPU, GPU, memory, power draw, and charging rate, read straight from IOKit. DeskStats needs no permissions and uses about 1.4% of one CPU core. Brian decided to build DeskStats because he missed the hardware readout of Windows Task Manager and found no equivalent for his MacBook."
     },
     {
-      "id": 12,
+      "id": 13,
       "section": "Projects",
       "title": "CarStatus",
       "dates": "2026",
       "text": "CarStatus is a command-line tool that Brian built in 2026 to fetch a car's odometer, fuel, and battery through Smartcar's v3 API. Brian built CarStatus against a BMW, pulling its odometer, fuel, battery, and GPS coordinates through the Smartcar API. CarStatus includes the webhook setup that Smartcar's documentation skips. CarStatus is written in JavaScript on Node.js. The CarStatus recording on the projects page runs the tool in a real terminal against a Smartcar Simulator car, through Smartcar's real v3 API."
     },
     {
-      "id": 13,
+      "id": 14,
       "section": "Projects",
       "title": "This website",
       "dates": "2026 - Present",
       "text": "Brian built this website, his portfolio, in 2026 with the React framework, TypeScript, Vite, and Three.js; it is his own build, not a template. The 3D keyboard on this website shows Brian's stack; the keyboard idea and keycaps are from Naresh Khatri's MIT-licensed portfolio. The photo at the top of this website was taken on the Space Needle in Seattle, not in Austin. This website's question machine works by retrieval: it searches this archive about Brian with BM25 keyword scoring (no embeddings) inside your browser, and quotes the closest-matching sentences word for word. Switched on, the machine's optional LLM, Qwen3-0.6B, runs in your browser on your own GPU. This website has no server and no API key, and nothing you type into this machine leaves your browser. A note a visitor teaches this machine stays only in that visitor's browser tab and is gone on reload."
     },
     {
-      "id": 14,
+      "id": 15,
       "section": "Skills",
       "title": "Languages",
       "dates": "",
       "text": "Brian's tech stack spans programming languages, full-stack web and machine learning tools, and systems, cloud, and security work. Brian speaks two languages natively, English and Mandarin Chinese. Brian codes in C++, Java, Python, TypeScript, JavaScript, C#, SQL (PostgreSQL and PL/pgSQL), Bash, Haskell, HTML, and CSS. Brian has also written Swift, for DeskStats, and a GLSL shader for an earlier version of this website. The programming languages Brian is most comfortable in are Python, JavaScript/TypeScript, and C++. In a coding interview, Brian prefers to code in Python 3."
     },
     {
-      "id": 15,
+      "id": 16,
       "section": "Skills",
       "title": "Full-Stack & ML",
       "dates": "",
       "text": "On the web, Brian builds with React, Next.js, Node.js, Deno, Vite, and FastAPI, with SQLAlchemy, Alembic, and Pydantic in Python. Brian designs REST APIs and PostgreSQL schemas and migrations, and implements authentication and authorization, caching, and responsive UIs. For machine learning, Brian has used scikit-learn, OCR with PaddleOCR, ONNX Runtime with CUDA, LLM integration, and evaluation design; at Mesa, Brian put OCR and a document classifier into production. Brian builds games in Unity."
     },
     {
-      "id": 16,
+      "id": 17,
       "section": "Skills",
       "title": "Systems, Cloud & Security",
       "dates": "",
       "text": "For version control and CI, Brian uses Git, GitHub, and GitHub Actions, and he has built CI/CD pipelines. Brian ships with Docker and Docker Compose, tests with pytest and unit tests, and has built job queues and TOCTOU race-condition tests. For cloud, Brian uses AWS (Lambda, API Gateway, DynamoDB, IAM, S3, and CloudFront), and he has also used Supabase (PostgREST and Auth), MinIO, and Vercel. Brian's systems work includes LLVM compiler backends and SystemRDL/RTL code generation. Brian's security skills include multi-tenant isolation, Row-Level Security, threat modeling, OWASP vulnerability classes, and exploit-regression validation."
     },
     {
-      "id": 17,
+      "id": 18,
       "section": "Projects",
       "title": "Hackathons",
       "dates": "2024 - 2026",
       "text": "Brian has done three hackathons: HowdyHack 2024, TAMUhack 2025, and the TAMUhack where Axle began. At HowdyHack 2024, Brian and his team built Wild West Party Game in 24 hours. At TAMUhack 2025, Brian's team pivoted mid-event and rebuilt their idea on Project Horizon, Brian's own Unity game. At TAMUhack 2025, Brian built the team's Unity gameplay layer: the dialogue engine, third-person movement, the life system, NPC behavior, and scene triggers; his teammates built a React dashboard and a machine learning notebook. Axle started as Brian's TAMUhack prototype for the Toyota track."
     },
     {
-      "id": 18,
+      "id": 19,
       "section": "Projects",
       "title": "Class work & open source",
       "dates": "",
       "text": "In CSCE 331, Foundations of Software Engineering, Brian's Team 14 built a point-of-sale system for Sharetea as its second project; its generated Javadoc is public on Brian's GitHub, and the rest lives in the private class repository. Brian forked PeakRDL-html, the open-source tool that generates register-map documentation from SystemRDL, the register-description format he worked with at United Micro Technology. Brian's code is on GitHub at github.com/jiacheng-fu, including his TAMUhack 2025 team project."
     },
     {
-      "id": 19,
+      "id": 20,
       "section": "Personal",
       "title": "How Brian works",
       "dates": "",
       "text": "Brian's engineering philosophy: a fix you can't demonstrate failing beforehand and passing afterwards isn't a fix. The areas of software Brian is most interested in are web apps, data processing systems, and security and privacy. Brian is keen on backend, frontend, and full-stack work equally. Outside computer science, Brian's classes at Texas A&M have included Global Cinema, Climate Change, Intro to Psychology, and beginning badminton."
     },
     {
-      "id": 20,
+      "id": 21,
       "section": "Personal",
       "title": "Background",
       "dates": "",
       "text": "Brian's hometown is Xi'an, China, where he was born; he later moved to Austin, Texas. Xi'an is Brian's favorite place: it holds an unshakable, golden nostalgia for him that nothing will beat. When Brian was young, he had a pet hamster. Brian got into programming because he enjoyed fixing problems; software engineering came naturally to him as technology evolved."
     },
     {
-      "id": 21,
+      "id": 22,
       "section": "Personal",
       "title": "Favorites",
       "dates": "",
       "text": "Brian's favorite color is green. Brian's favorite ice cream flavor is cookies and cream. Brian's favorite foods are the carbs of Xi'an, which he misses: savory Chinese breakfast crepes, Chinese burgers of braised pork in flatbread, lamb soup with torn flatbread, and wide hand-pulled noodles; he also loves Texas barbecue. Brian's favorite movie of all time is Interstellar. For music, Brian listens to Tyler, the Creator and Kanye West, and his favorite song is probably Homecoming. Brian used to watch the anime show One Piece, until its pacing lost him. Brian's favorite programming language is Python: it is easy and simple, with lots of built-in functions and no braces to type, though he admits it is slow and interpreted."
     },
     {
-      "id": 22,
+      "id": 23,
       "section": "Personal",
       "title": "Games",
       "dates": "",
       "text": "Brian plays video games, mostly shooters, because he is mechanically skilled; these days he plays Deadlock. Brian used to play Valorant, where his peak rank was Immortal 2. In Overwatch 1, Brian was top 500 on tank. Brian loves 2.5D art styles, because each one is unique and plays as if you were inside a diorama; that is why Project Horizon looks the way it does."
     },
     {
-      "id": 23,
+      "id": 24,
       "section": "Personal",
       "title": "Outside work",
       "dates": "",
       "text": "Brian's hobbies outside programming are video games and going to the gun range. Brian's fun fact: he can crack all of his fingers just by making a fist."
     },
     {
-      "id": 24,
+      "id": 25,
       "section": "Personal",
       "title": "What's next",
       "dates": "",
