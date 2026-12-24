@@ -188,6 +188,13 @@ export default function WorkIndex({
                   <li key={s}>{s}</li>
                 ))}
               </ul>
+              {/* a longer account of the project, on this site, for the ones that have one */}
+              {shown.writeup && (
+                <a className="wx__repo wx__repo--lead" href={shown.writeup} data-cursor="hover">
+                  Write-up
+                  <span aria-hidden="true">&rarr;</span>
+                </a>
+              )}
               <a
                 className="wx__repo"
                 href={shown.repo}

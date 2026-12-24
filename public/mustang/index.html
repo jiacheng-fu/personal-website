@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mustang Autonomy — Brian Fu</title>
+    <meta name="description" content="Making a stock Bluetooth toy car drive itself: a reverse-engineered protocol, an overhead webcam, small neural networks, and what does not work yet." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="canonical" href="https://brianfu.dev/mustang/" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-serif-v5-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-tight-v9-latin.woff2" crossorigin />
+    <meta property="og:title" content="Mustang Autonomy — Brian Fu" />
+    <meta property="og:description" content="Making a stock Bluetooth toy car drive itself, and what does not work yet." />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://brianfu.dev/mustang/" />
+    <meta property="og:image" content="https://brianfu.dev/shots/mustang.jpg" />
+    <style>
+      /* The main site's faces and colours (src/fonts.css, src/index.css), latin subset only. */
+      @font-face { font-family: "Instrument Serif"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/instrument-serif-v5-latin.woff2") format("woff2"); }
+      @font-face { font-family: "Instrument Serif"; font-style: italic; font-weight: 400; font-display: swap; src: url("/fonts/instrument-serif-v5-latin-italic.woff2") format("woff2"); }
+      @font-face { font-family: "Inter Tight"; font-style: normal; font-weight: 200 900; font-display: swap; src: url("/fonts/inter-tight-v9-latin.woff2") format("woff2"); }
+      @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/fonts/jetbrains-mono-v24-latin.woff2") format("woff2"); }
+      :root {
+        --bg: #f3f1ed; --ink: #16150f; --dim: #6e6a60; --accent: #cf3f22; --accent-text: #c23a1e;
+        --line: rgba(22, 21, 15, 0.14); --card: #fbfaf7;
+        --serif: "Instrument Serif", Georgia, serif;
+        --sans: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+        --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+      }
+      *, *::before, *::after { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0; background: var(--bg); color: var(--ink);
+        background-image: radial-gradient(108% 74% at 12% -6%, rgba(207, 63, 34, 0.05), transparent 62%);
+        font: 400 1.0625rem/1.65 var(--sans);
+      }
+      a { color: inherit; text-decoration-color: rgba(207, 63, 34, 0.55); text-underline-offset: 3px; }
+      a:hover { text-decoration-color: var(--accent); }
+      a:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+      .top, main, footer { width: min(100% - 2.5rem, 43rem); margin-inline: auto; }
+      .top { display: flex; justify-content: space-between; gap: 1rem; padding: 1.5rem 0; font: 500 0.72rem/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+      .top a { text-decoration: none; }
+      .top a:hover { color: var(--accent-text); }
+      header { padding: clamp(2.5rem, 9vw, 5.5rem) 0 2rem; }
+      .eyebrow, h2 span { font: 500 0.72rem/1.4 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-text); }
+      h1 { margin: 0.9rem 0 1.3rem; font: 400 clamp(2.7rem, 9.5vw, 5rem)/0.98 var(--serif); letter-spacing: -0.015em; text-wrap: balance; }
+      h1 em { font-style: italic; }
+      .deck { margin: 0; font-size: 1.22rem; line-height: 1.5; max-width: 36rem; }
+      .wide { width: min(100vw - 2.5rem, 60rem); margin: 2.5rem 0 2.5rem 50%; transform: translateX(-50%); }
+      figure { margin: 0; }
+      figure video, figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #0d0c09; }
+      figure img.chart { background: #fff; padding: 0.5rem; }
+      figcaption { margin-top: 0.7rem; font: 400 0.78rem/1.55 var(--mono); color: var(--dim); max-width: 43rem; }
+      .ledger { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid var(--ink); margin: 2.5rem 0 0; padding: 0; list-style: none; }
+      .ledger li { padding: 1.1rem 0.9rem 1.1rem 0; }
+      .ledger li + li { border-left: 1px solid var(--line); padding-left: 0.9rem; }
+      .ledger b { display: block; font: 400 2.5rem/1 var(--serif); font-variant-numeric: tabular-nums; }
+      .ledger span { display: block; margin-top: 0.45rem; font: 400 0.72rem/1.45 var(--mono); color: var(--dim); }
+      h2 { margin: 4rem 0 1rem; font: 400 2.1rem/1.08 var(--serif); letter-spacing: -0.01em; text-wrap: balance; }
+      h2 span { display: block; margin-bottom: 0.6rem; }
+      p { margin: 0 0 1.15rem; }
+      code, .bytes { font: 400 0.88em var(--mono); }
+      .bytes { display: block; margin: 1.4rem 0; padding: 1rem 1.1rem; background: var(--ink); color: #f3f1ed; font-size: 0.86rem; line-height: 1.9; overflow-x: auto; white-space: nowrap; }
+      .bytes i { font-style: normal; color: #ff9a80; }
+      .bytes small { display: block; color: #a8a396; font-size: 0.74rem; white-space: normal; line-height: 1.5; margin-top: 0.3rem; }
+      table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font: 400 0.8rem/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+      th, td { text-align: right; padding: 0.55rem 0.4rem; border-bottom: 1px solid var(--line); }
+      th:first-child, td:first-child { text-align: left; padding-left: 0; }
+      th { font-weight: 500; color: var(--dim); border-bottom-color: var(--ink); }
+      tr.pick td { font-weight: 700; color: var(--accent-text); }
+      .scroll { overflow-x: auto; }
+      .open { list-style: none; margin: 1.5rem 0; padding: 0; border-top: 1px solid var(--ink); }
+      .open li { padding: 1rem 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 9.5rem 1fr; gap: 1rem; }
+      .open b { font: 500 0.74rem/1.5 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
+      footer { margin-top: 4.5rem; padding: 1.6rem 0 3.5rem; border-top: 1px solid var(--ink); font: 400 0.78rem/1.7 var(--mono); color: var(--dim); display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; }
+      footer a { color: var(--ink); }
+      @media (max-width: 40rem) {
+        body { font-size: 1rem; }
+        .ledger { grid-template-columns: repeat(2, 1fr); }
+        .ledger li:nth-child(3) { border-left: 0; padding-left: 0; }
+        .ledger li:nth-child(n + 3) { border-top: 1px solid var(--line); }
+        .ledger b { font-size: 2.1rem; }
+        .open li { grid-template-columns: 1fr; gap: 0.3rem; }
+        .bytes { font-size: 0.72rem; padding: 0.9rem 0.8rem; word-spacing: -0.25em; }
+        h2 { font-size: 1.8rem; margin-top: 3.2rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="top" aria-label="Site">
+      <a href="/">&larr; Brian Fu</a>
+      <a href="https://github.com/jiacheng-fu/mustang-autonomy" rel="noreferrer">Repository &#8599;</a>
+    </nav>
+    <main>
+      <header>
+        <p class="eyebrow">Mustang Autonomy &middot; Dec 2026, in progress</p>
+        <h1>Making a stock toy car <em>drive itself</em></h1>
+        <p class="deck">The car is an 11 cm Bluetooth Mustang with no sensors, no computer and no interface but a phone app. So everything happens off the car: a webcam looking down at the floor, a laptop, and a radio protocol I had to dig out of the app first.</p>
+        <ul class="ledger">
+          <li><b>32</b><span>laps of a taped loop on the real car</span></li>
+          <li><b>93%</b><span>of frames where the network steers as its teacher would, on a session it never saw</span></li>
+          <li><b>0.9 px</b><span>median error of the learned car finder</span></li>
+          <li><b>9&times;</b><span>faster after compressing it, at the same position error</span></li>
+        </ul>
+      </header>
+
+      <figure class="wide">
+        <video src="/reels/mustang.mp4" poster="/shots/mustang-f0.jpg" autoplay muted loop playsinline controls preload="metadata"></video>
+        <figcaption>One lap from the overhead camera, sped up. A small network picks the steering (the L / &ndash; / R boxes); the throttle bursts and safety stops come from the classical follower it learned from. The green marker is the learned car finder, run on the recording afterwards.</figcaption>
+      </figure>
+
+      <h2><span>01 &middot; Getting in</span>The car only listens to its own app</h2>
+      <p>There is no remote and no documentation. I decompiled the Android app, searched it for Bluetooth identifiers to find the service the car listens on, and read the class that builds the control packet. It turned out to be eight bytes, resent every 40 ms, with no pairing or encryption:</p>
+      <div class="bytes">66 &nbsp;<i>steer</i> &nbsp;80 &nbsp;<i>throttle</i> &nbsp;80 &nbsp;<i>flags</i> &nbsp;<i>xor</i> &nbsp;99<small>Header, steering, an unused channel, throttle, another unused channel, flags such as the lights, a checksum, footer.</small></div>
+      <p>Each guess was checked on the car: connect, blink the headlights, then drive. Two things the app hides came out of that. The steering has only three positions (left, centre, right) whatever value is sent, and the car keeps acting on its last packet, so a script that crashes leaves it driving. The <a href="https://github.com/jiacheng-fu/mustang-autonomy/blob/main/docs/protocol.md" rel="noreferrer">protocol write-up</a> has the rest.</p>
+
+      <h2><span>02 &middot; Seeing</span>A webcam is the car's only sensor</h2>
+      <p>A 720p webcam looks down at the floor. The first car finder is plain colour work: a yellow sticker on the hood gives the position, and the shape of the car around it gives the heading. It finds the car in about 97% of frames while driving at night, but its colour ranges had to be retuned by hand between daylight and dusk.</p>
+      <p>So I trained a replacement: a 408,000-parameter network that outputs position and heading straight from the frame, trained on 5,654 recorded frames that the colour detector had labelled. On a dusk session kept out of training it lands a median 0.9 px and 1.3&deg; from the colour detector, and it finds the car in all 305 recorded frames where the colour detector lost it. It has not driven the car yet; that is the next visit to the room.</p>
+
+      <h2><span>03 &middot; Driving</span>A weak motor decides the driving style</h2>
+      <p>The motor cannot crawl. Below a certain throttle the car does not move at all, and it needs a kick to break away, more with the wheels turned and more again in reverse. The tape follower therefore drives in short bursts and stops to turn on the spot when a bend is tighter than the car's 0.19 m turning circle. It laps a hand-taped loop, about 2.9 m round, three times in 95 seconds with one stop.</p>
+      <p>A small CNN then learned the steering by watching that follower: 27,908 samples over four rounds in which the network drives and the follower corrects it. It steered the real car for about 22 laps. On a session it never saw it picks the follower's steering in 93% of frames, and all but 1 of its 399 misses are straight against a turn, not left against right. The follower still handles throttle and the safety stops.</p>
+
+      <h2><span>04 &middot; Shrinking</span>Nine times faster for the same accuracy</h2>
+      <p>The car finder was the natural place to try model compression properly: narrower networks, distillation from the full one, pruning, and 8-bit weights, all scored on the same unseen session.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Network</th><th>CPU per frame</th><th>File</th><th>Position, 95%</th><th>Heading, 90%</th></tr></thead>
+          <tbody>
+            <tr><td>Full</td><td>17.2 ms</td><td>1,595 kB</td><td>2.7 px</td><td>4.0&deg;</td></tr>
+            <tr><td>Half width</td><td>4.2 ms</td><td>403 kB</td><td>2.8 px</td><td>4.8&deg;</td></tr>
+            <tr><td>Full, 90% pruned</td><td>16.8 ms</td><td>286 kB zipped</td><td>3.0 px</td><td>5.0&deg;</td></tr>
+            <tr><td>Full, 8-bit</td><td>4.8 ms</td><td>420 kB</td><td>2.7 px</td><td>4.2&deg;</td></tr>
+            <tr class="pick"><td>Half width, 8-bit</td><td>1.8 ms</td><td>117 kB</td><td>2.7 px</td><td>5.4&deg;</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Two results I did not expect. Distillation made every small network worse than simply training it on the labels, most likely because the labels are already clean and plentiful. And pruning three quarters of the weights cost no accuracy but saved no time, because scattered zeros are still multiplied.</p>
+      <figure class="wide">
+        <img class="chart" src="/mustang/compression.png" alt="Scatter plots of position and heading error against CPU time per frame for every version of the car finder" width="1536" height="578" />
+        <figcaption>Every version, error against CPU time. Lower left is better.</figcaption>
+      </figure>
+
+      <h2><span>05 &middot; Simulating</span>A simulator that had to learn about friction</h2>
+      <p>To plan and train without wearing out the battery, the simulator's car is fitted to 14,281 one-second stretches of real driving. The first model treated any throttle as the motor winning, and fell apart on the burst driving. Adding constant friction, a break-away threshold and a motor strength per recording brought its error after one second from 136 px to 14 px on stretches it never saw. The fitted motor strength falls from 1.17 to 0.74 over an afternoon of laps, which is the battery draining.</p>
+      <p>The simulator and a planner now run on a GPU, a few thousand scenes at a time, at about 35 million simulated plans a second. The planner reaches both targets in 98% of 2,000 random scenes.</p>
+
+      <h2><span>06 &middot; Not done</span>What does not work yet</h2>
+      <ul class="open">
+        <li><b>Typed instructions</b><span>&ldquo;Go to the shoe, but first stop at the red box.&rdquo; A local language model orders the objects (27 of 30 test instructions right), an open-vocabulary detector finds them by name, and the car drives to each. Built and passing in simulation, where 93% of 410 visits are reached. Not yet run on the car.</span></li>
+        <li><b>A fast copy of the planner</b><span>A small network trained to imitate the planner reaches 85% where the planner reaches 98%. It crashes rarely now; mostly it fails to arrive in time.</span></li>
+        <li><b>One loop, one room</b><span>Every lap so far is on the same taped loop under the same camera. A second track shape is the test of whether the steering network learned to follow tape or learned this loop.</span></li>
+        <li><b>The learned car finder, live</b><span>Its numbers come from recordings. It has not yet replaced the colour detector while the car is moving.</span></li>
+      </ul>
+      <figure>
+        <img src="/mustang/found.jpg" alt="An overhead camera frame with an office chair and a door circled and labelled" width="1280" height="720" />
+        <figcaption>The detector on a real frame from the overhead camera, asked for &ldquo;office chair&rdquo; and &ldquo;door&rdquo;. It was never trained on this room.</figcaption>
+      </figure>
+    </main>
+    <footer>
+      <span>Python &middot; PyTorch &middot; OpenCV &middot; Bluetooth LE</span>
+      <a href="https://github.com/jiacheng-fu/mustang-autonomy" rel="noreferrer">github.com/jiacheng-fu/mustang-autonomy</a>
+      <a href="/">brianfu.dev</a>
+    </footer>
+  </body>
+</html>

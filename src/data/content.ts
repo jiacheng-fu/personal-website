@@ -82,6 +82,8 @@ export type Project = {
   reel: Reel;
   years: string;
   repo: string;
+  /** a page on this site that tells the project at length, if there is one */
+  writeup?: string;
   blurb: string;
   stack: string[];
 };
@@ -105,6 +107,7 @@ export const projects: Project[] = [
     reel: { clip: "/reels/mustang.mp4", still: "/shots/mustang.jpg", poster: "/shots/mustang-f0.jpg" },
     years: "2026 — now",
     repo: "https://github.com/jiacheng-fu/mustang-autonomy",
+    writeup: "/mustang/",
     blurb:
       "A stock Bluetooth toy car that drives itself around a taped track. An overhead webcam finds the car, a small neural network picks the steering, and commands go out over a BLE protocol I reverse-engineered from the vendor's phone app. 32 laps on the real car so far.",
     stack: ["Python", "PyTorch", "OpenCV", "Bluetooth LE"],

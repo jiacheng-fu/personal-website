@@ -336,6 +336,10 @@
   gap: 1em;
   border-bottom-color: var(--accent);
 }
+/* two links on the one line: the write-up, then the repository */
+.wx__repo--lead {
+  margin-right: 1.8em;
+}
 
 .wx__aside {
   font-family: var(--font-mono);
