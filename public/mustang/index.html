@@ -5,164 +5,697 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mustang Autonomy — Brian Fu</title>
     <meta name="description" content="Making a stock Bluetooth toy car drive itself: a reverse-engineered protocol, an overhead webcam, small neural networks, and what does not work yet." />
+    <meta name="theme-color" content="#050505" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="canonical" href="https://brianfu.dev/mustang/" />
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-serif-v5-latin.woff2" crossorigin />
+    <link rel="preload" as="image" href="/mustang/floor.webp" type="image/webp" />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-tight-v9-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/jetbrains-mono-v24-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/caveat-v23-latin.woff2" crossorigin />
     <meta property="og:title" content="Mustang Autonomy — Brian Fu" />
     <meta property="og:description" content="Making a stock Bluetooth toy car drive itself, and what does not work yet." />
     <meta property="og:type" content="article" />
     <meta property="og:url" content="https://brianfu.dev/mustang/" />
     <meta property="og:image" content="https://brianfu.dev/shots/mustang.jpg" />
     <style>
-      /* The main site's faces and colours (src/fonts.css, src/index.css), latin subset only. */
+      /* ----------------------------------------------------------------------
+         The project's long read, made of the main site's own pieces: the hero's
+         photo, thin name and marker notes; the work panel's black, serif titles
+         and red mono labels; the machine's green screen; the notice board's
+         cork. Faces and colours as in src/fonts.css, src/index.css and the
+         component styles, latin subsets only. Every note says only true things.
+         ---------------------------------------------------------------------- */
       @font-face { font-family: "Instrument Serif"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/instrument-serif-v5-latin.woff2") format("woff2"); }
       @font-face { font-family: "Instrument Serif"; font-style: italic; font-weight: 400; font-display: swap; src: url("/fonts/instrument-serif-v5-latin-italic.woff2") format("woff2"); }
       @font-face { font-family: "Inter Tight"; font-style: normal; font-weight: 200 900; font-display: swap; src: url("/fonts/inter-tight-v9-latin.woff2") format("woff2"); }
       @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/fonts/jetbrains-mono-v24-latin.woff2") format("woff2"); }
+      @font-face { font-family: "Caveat"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/caveat-v23-latin.woff2") format("woff2"); }
+      @font-face { font-family: "VT323"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/vt323-v18-latin.woff2") format("woff2"); }
+
       :root {
-        --bg: #f3f1ed; --ink: #16150f; --dim: #6e6a60; --accent: #cf3f22; --accent-text: #c23a1e;
-        --line: rgba(22, 21, 15, 0.14); --card: #fbfaf7;
+        /* the work panel's palette (App.css .panel--work) */
+        --bg: #050505;
+        --ink: #ece9e2;
+        --dim: #8f8b82;
+        --line: rgba(236, 233, 226, 0.14);
+        --accent: #d8472c;
+        --accent-rgb: 216, 71, 44;
+        --marker: #ffd93b; /* the hero's doodle yellow */
         --serif: "Instrument Serif", Georgia, serif;
-        --sans: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+        --grotesk: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
         --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+        --hand: "Caveat", "Bradley Hand", cursive;
+        --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+        --gutter: min(5vw, 3rem);
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 18px rgba(0, 0, 0, 0.35);
       }
-      *, *::before, *::after { box-sizing: border-box; }
-      html { -webkit-text-size-adjust: 100%; }
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
       body {
-        margin: 0; background: var(--bg); color: var(--ink);
-        background-image: radial-gradient(108% 74% at 12% -6%, rgba(207, 63, 34, 0.05), transparent 62%);
-        font: 400 1.0625rem/1.65 var(--sans);
+        background: var(--bg);
+        color: var(--ink);
+        font: 400 15.5px/1.75 var(--mono);
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
       }
-      a { color: inherit; text-decoration-color: rgba(207, 63, 34, 0.55); text-underline-offset: 3px; }
-      a:hover { text-decoration-color: var(--accent); }
-      a:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
-      .top, main, footer { width: min(100% - 2.5rem, 43rem); margin-inline: auto; }
-      .top { display: flex; justify-content: space-between; gap: 1rem; padding: 1.5rem 0; font: 500 0.72rem/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
-      .top a { text-decoration: none; }
-      .top a:hover { color: var(--accent-text); }
-      header { padding: clamp(2.5rem, 9vw, 5.5rem) 0 2rem; }
-      .eyebrow, h2 span { font: 500 0.72rem/1.4 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-text); }
-      h1 { margin: 0.9rem 0 1.3rem; font: 400 clamp(2.7rem, 9.5vw, 5rem)/0.98 var(--serif); letter-spacing: -0.015em; text-wrap: balance; }
-      h1 em { font-style: italic; }
-      .deck { margin: 0; font-size: 1.22rem; line-height: 1.5; max-width: 36rem; }
-      .wide { width: min(100vw - 2.5rem, 60rem); margin: 2.5rem 0 2.5rem 50%; transform: translateX(-50%); }
-      figure { margin: 0; }
-      figure video, figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #0d0c09; }
-      figure img.chart { background: #fff; padding: 0.5rem; }
-      figcaption { margin-top: 0.7rem; font: 400 0.78rem/1.55 var(--mono); color: var(--dim); max-width: 43rem; }
-      .ledger { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid var(--ink); margin: 2.5rem 0 0; padding: 0; list-style: none; }
-      .ledger li { padding: 1.1rem 0.9rem 1.1rem 0; }
-      .ledger li + li { border-left: 1px solid var(--line); padding-left: 0.9rem; }
-      .ledger b { display: block; font: 400 2.5rem/1 var(--serif); font-variant-numeric: tabular-nums; }
-      .ledger span { display: block; margin-top: 0.45rem; font: 400 0.72rem/1.45 var(--mono); color: var(--dim); }
-      h2 { margin: 4rem 0 1rem; font: 400 2.1rem/1.08 var(--serif); letter-spacing: -0.01em; text-wrap: balance; }
-      h2 span { display: block; margin-bottom: 0.6rem; }
-      p { margin: 0 0 1.15rem; }
-      code, .bytes { font: 400 0.88em var(--mono); }
-      .bytes { display: block; margin: 1.4rem 0; padding: 1rem 1.1rem; background: var(--ink); color: #f3f1ed; font-size: 0.86rem; line-height: 1.9; overflow-x: auto; white-space: nowrap; }
-      .bytes i { font-style: normal; color: #ff9a80; }
-      .bytes small { display: block; color: #a8a396; font-size: 0.74rem; white-space: normal; line-height: 1.5; margin-top: 0.3rem; }
-      table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font: 400 0.8rem/1.4 var(--mono); font-variant-numeric: tabular-nums; }
-      th, td { text-align: right; padding: 0.55rem 0.4rem; border-bottom: 1px solid var(--line); }
+      a { color: inherit; }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+      .dim { color: var(--dim); }
+
+      /* ---------------------------------- nav ---------------------------------- */
+      .nav {
+        position: absolute; z-index: 10; top: 0; left: 0; right: 0;
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 1.6rem var(--gutter);
+        font: 500 0.74rem/1.6 var(--mono); letter-spacing: 0.16em; text-transform: uppercase;
+        color: #fff; text-shadow: var(--shadow);
+      }
+      .nav a { text-decoration: none; transition: color 0.3s; }
+      .nav a:hover { color: var(--marker); }
+      .nav span { display: flex; gap: 1.6rem; }
+
+      /* ---------------------------------- hero ---------------------------------
+         The overhead camera's own frame, with the name across it and marker
+         notes in the photo's pixels (one viewBox), like the home page. */
+      .hero { position: relative; overflow: hidden; background: #000; }
+      .hero svg.photo { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+      .hero::after {
+        /* a little darker under the name, and fading into the page below */
+        content: ""; position: absolute; inset: 0; pointer-events: none;
+        background:
+          linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, transparent 34%),
+          linear-gradient(0deg, var(--bg) 0%, rgba(5, 5, 5, 0.6) 9%, transparent 26%);
+      }
+      .hero__name {
+        position: absolute; z-index: 2; left: 0; right: 0; top: 10.5%;
+        text-align: center; color: #fff;
+        font: 200 9.05vw/0.9 var(--grotesk); letter-spacing: -0.012em; white-space: nowrap;
+        text-shadow: 0 2px 30px rgba(0, 0, 0, 0.35);
+      }
+      .hero__sub {
+        position: absolute; z-index: 2; right: 7.4%; top: 27.5%;
+        color: #e3e6ea; font: 300 2.35vw/1 var(--grotesk); letter-spacing: 0.05em; text-transform: uppercase;
+        text-shadow: var(--shadow);
+      }
+      .hero__rail {
+        position: absolute; z-index: 3; right: var(--gutter); bottom: 9%;
+        font: 500 0.74rem/1.6 var(--mono); letter-spacing: 0.16em; text-transform: uppercase;
+        color: #fff; text-shadow: var(--shadow);
+      }
+      .hero__hint {
+        position: absolute; z-index: 3; left: var(--gutter); bottom: 9%;
+        font: 500 0.74rem/1.6 var(--mono); letter-spacing: 0.16em; text-transform: uppercase;
+        color: #fff; text-decoration: none; text-shadow: var(--shadow);
+      }
+      .hero__hint:hover { color: var(--marker); }
+      .doodles { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)); }
+      .stroke {
+        fill: none; stroke: var(--marker); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round;
+        stroke-dasharray: 1; stroke-dashoffset: 1;
+      }
+      .note {
+        font-family: var(--hand); font-weight: 700; font-size: 46px; fill: var(--marker);
+        clip-path: inset(0 100% 0 0);
+      }
+      .note--s { font-size: 32px; }
+      .is-in .stroke { animation: draw var(--dur, 0.4s) cubic-bezier(0.45, 0, 0.3, 1) var(--at, 0s) forwards; }
+      .is-in .note { animation: write var(--dur, 0.6s) linear var(--at, 0s) forwards; }
+      @keyframes draw { to { stroke-dashoffset: 0; } }
+      @keyframes write { to { clip-path: inset(0 0 0 0); } }
+      .hero__name, .hero__sub, .hero__rail, .hero__hint { opacity: 0; transform: translateY(14px); transition: opacity 1s var(--ease-out), transform 1.2s var(--ease-out); }
+      .is-in .hero__name { opacity: 1; transform: none; }
+      .is-in .hero__sub { opacity: 1; transform: none; transition-delay: 0.35s; }
+      .is-in .hero__rail, .is-in .hero__hint { opacity: 1; transform: none; transition-delay: 0.9s; }
+
+      /* -------------------------------- the read ------------------------------- */
+      .wrap { width: min(100% - 2 * var(--gutter), 74rem); margin-inline: auto; }
+      .lede {
+        padding: clamp(2rem, 5vw, 4rem) 0 clamp(3rem, 6vw, 5rem);
+        font-size: clamp(1.02rem, 1.5vw, 1.24rem); line-height: 1.7; max-width: 52rem;
+      }
+
+      /* the label every section of the home page opens with */
+      .label {
+        display: flex; align-items: center; gap: 0.9rem;
+        font: 400 0.76rem/1.4 var(--mono); letter-spacing: 0.32em; text-transform: uppercase;
+        color: var(--accent);
+      }
+      .label::before { content: ""; width: 2.6rem; height: 1px; background: currentColor; }
+
+      /* the numbers, set like the "Selected work" index: big serif, a rule, small mono */
+      .tally { list-style: none; border-top: 1px solid var(--line); margin-top: 1.6rem; }
+      .tally li {
+        display: flex; align-items: baseline; gap: 1.4rem;
+        padding: 1.05rem 0; border-bottom: 1px solid var(--line);
+      }
+      .tally .n { flex: none; width: 2.4rem; font-size: 0.72rem; letter-spacing: 0.14em; color: var(--accent); }
+      .tally b { flex: none; font: 400 clamp(2.4rem, 5vw, 4.1rem)/1 var(--serif); letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
+      .tally i { flex: 1 1 2rem; height: 1px; background: rgba(var(--accent-rgb), 0.45); align-self: center; transform: translateY(0.5rem); }
+      .tally span { flex: 0 1 26rem; font-size: 0.8rem; line-height: 1.55; color: var(--dim); letter-spacing: 0.02em; }
+
+      section.part { padding-top: clamp(5rem, 10vw, 8.5rem); }
+      .grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.5rem clamp(2rem, 5vw, 5rem); margin-top: 2.2rem; }
+      .grid h2 {
+        font: 400 clamp(2.3rem, 4.3vw, 3.9rem)/1 var(--serif); letter-spacing: -0.015em; text-wrap: balance;
+        align-self: start;
+      }
+      .grid h2 em { font-style: italic; }
+      .copy p { margin-bottom: 1.25rem; max-width: 64ch; }
+      .copy a { text-decoration: none; border-bottom: 1px solid rgba(var(--accent-rgb), 0.5); transition: color 0.3s, border-color 0.3s; }
+      .copy a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+      code { font: inherit; color: var(--marker); }
+      .more {
+        display: inline-flex; gap: 0.6em; align-items: center; margin-top: 0.4rem;
+        font: 400 0.76rem/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
+        color: var(--accent); text-decoration: none; padding-bottom: 0.3em; border-bottom: 1px solid rgba(var(--accent-rgb), 0.4);
+        transition: gap 0.35s var(--ease-out), border-color 0.35s var(--ease-out);
+      }
+      .more:hover { gap: 1em; border-bottom-color: var(--accent); }
+      .wide { grid-column: 1 / -1; margin: 1.5rem 0 1rem; }
+      figcaption { margin-top: 0.8rem; font-size: 0.74rem; line-height: 1.6; letter-spacing: 0.02em; color: var(--dim); max-width: 70ch; }
+
+      /* the reel, in the work panel's frame */
+      .frame { position: relative; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: rgba(var(--accent-rgb), 0.04); }
+      .frame video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+      .frame svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+      /* ------------------------------ the machine ------------------------------
+         The home page's computer, cut down to its screen: the packet this page
+         would send, rebuilt from mustang/protocol.py as keys are held. */
+      .machine {
+        margin: 2rem 0 1rem; padding: 1.1rem 1.1rem 1rem; border-radius: 18px;
+        background: linear-gradient(180deg, #e2d7b9, #cdbf9a);
+        box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -3px 0 rgba(90, 74, 40, 0.25), 0 30px 60px -30px rgba(0, 0, 0, 0.9);
+        color: #4a4130;
+      }
+      .crt {
+        --ph: #6cff8e; --ph-dim: rgba(108, 255, 142, 0.55); --ph-faint: rgba(108, 255, 142, 0.22);
+        position: relative; overflow: hidden; border-radius: 12px;
+        padding: 1rem 1.2rem 1.1rem;
+        background: radial-gradient(120% 100% at 50% 45%, #0b1c0d 0%, #061007 78%);
+        box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.75), 0 0 0 6px #2a2a24, 0 0 0 7px #8f8468;
+        font: 400 1.2rem/1.3 "VT323", var(--mono);
+        color: var(--ph); text-shadow: 0 0 6px var(--ph-faint), 0 0 1px var(--ph);
+        cursor: pointer;
+      }
+      .crt::after {
+        content: ""; position: absolute; inset: 0; pointer-events: none;
+        background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+      }
+      .crt:focus-visible { outline: 2px solid var(--ph); outline-offset: 6px; }
+      .crt__top { display: flex; justify-content: space-between; gap: 1rem; color: var(--ph-dim); }
+      .bytes { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.2rem; margin: 0.9rem 0 0.5rem; text-align: center; }
+      .bytes b { display: block; font-weight: 400; font-size: clamp(2rem, 4.6vw, 3.3rem); line-height: 1; transition: color 0.4s, text-shadow 0.4s; }
+      .bytes b.is-hot { color: #d9ffe2; text-shadow: 0 0 14px var(--ph), 0 0 2px #fff; transition: none; }
+      .bytes small { display: block; margin-top: 0.3rem; font-size: 0.95rem; color: var(--ph-dim); }
+      .bytes .fixed b { color: var(--ph-dim); }
+      .crt__state { margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px dashed var(--ph-faint); }
+      .crt__state .cur { animation: blink 1.1s steps(1) infinite; }
+      @keyframes blink { 50% { opacity: 0; } }
+      .keys { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.95rem; padding: 0 0.2rem; }
+      .keys button {
+        min-width: 2.6rem; height: 2.3rem; padding: 0 0.7rem; border: 0; border-radius: 5px;
+        background: linear-gradient(180deg, #efe8d4, #ddd3b8); color: #4a4130;
+        box-shadow: 0 3px 0 #8f8468, 0 4px 6px rgba(0, 0, 0, 0.25);
+        font: 500 0.8rem/1 var(--mono); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+      }
+      .keys button.is-down { transform: translateY(3px); box-shadow: 0 0 0 #8f8468, 0 1px 2px rgba(0, 0, 0, 0.25); }
+      .keys p { margin-left: auto; font: 500 0.66rem/1.4 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: #6f6550; }
+
+      /* ------------------------------ the table -------------------------------- */
+      .scroll { overflow-x: auto; grid-column: 1 / -1; }
+      table { width: 100%; min-width: 34rem; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+      th, td { text-align: right; padding: 0.7rem 0.5rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
       th:first-child, td:first-child { text-align: left; padding-left: 0; }
-      th { font-weight: 500; color: var(--dim); border-bottom-color: var(--ink); }
-      tr.pick td { font-weight: 700; color: var(--accent-text); }
-      .scroll { overflow-x: auto; }
-      .open { list-style: none; margin: 1.5rem 0; padding: 0; border-top: 1px solid var(--ink); }
-      .open li { padding: 1rem 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 9.5rem 1fr; gap: 1rem; }
-      .open b { font: 500 0.74rem/1.5 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
-      footer { margin-top: 4.5rem; padding: 1.6rem 0 3.5rem; border-top: 1px solid var(--ink); font: 400 0.78rem/1.7 var(--mono); color: var(--dim); display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; }
-      footer a { color: var(--ink); }
+      th { font-weight: 400; font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); border-bottom-color: rgba(236, 233, 226, 0.4); }
+      tr.pick td { color: var(--accent); }
+      tr.pick td:first-child::before { content: "→ "; }
+      .chartbox { overflow-x: auto; }
+      .chart { display: block; width: 100%; min-width: 640px; height: auto; }
+      .chart .g { stroke: var(--line); }
+      .chart .t { font: 400 13px var(--mono); fill: var(--dim); letter-spacing: 0.04em; }
+      .chart .t--ink { fill: var(--ink); }
+      .chart .p-plain { fill: none; stroke: var(--ink); stroke-width: 1.6; }
+      .chart .p-int8 { fill: var(--ink); }
+      .chart .p-prune { fill: none; stroke: var(--dim); stroke-width: 1.6; }
+      .chart .p-dist { stroke: var(--dim); stroke-width: 1.8; stroke-linecap: round; }
+      .chart .p-pick { fill: var(--accent); }
+      .chart .p-ring { fill: none; stroke: var(--accent); stroke-width: 1.2; }
+      .chart .mk { fill: none; stroke: var(--marker); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .chart .mk-note { font: 700 30px var(--hand); fill: var(--marker); }
+      .chart .mk-note--s { font-size: 26px; }
+
+      /* ------------------------------- the board -------------------------------
+         The home page's notice board, for what is not done yet. */
+      .board {
+        position: relative; margin-top: clamp(5rem, 10vw, 8.5rem); padding: clamp(4rem, 7vw, 6rem) var(--gutter);
+        background:
+          radial-gradient(125% 95% at 50% 42%, transparent 52%, rgba(45, 24, 6, 0.42)),
+          url("/textures/mottle.png") 0 0 / 560px,
+          linear-gradient(165deg, #d9a96f 0%, #c99559 48%, #b7834a 100%);
+        background-blend-mode: normal, soft-light, normal;
+        box-shadow: inset 0 14px 22px -12px rgba(0, 0, 0, 0.6), inset 0 -14px 22px -12px rgba(0, 0, 0, 0.6);
+      }
+      .board::before, .board::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+      .board::before { background: url("/textures/grain.png") 0 0 / 150px; mix-blend-mode: multiply; opacity: 0.5; }
+      .board::after { background: url("/textures/grain.png") 37px 61px / 233px; mix-blend-mode: overlay; opacity: 0.35; }
+      .board__in { position: relative; z-index: 1; width: min(100%, 68rem); margin-inline: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: clamp(1.6rem, 3.5vw, 3rem); }
+      .tag {
+        position: absolute; z-index: 2; left: var(--gutter); top: clamp(1.4rem, 3vw, 2.2rem);
+        padding: 0.45rem 0.9rem 0.4rem; background: #1d1c19; color: #f1eee6;
+        font: 500 0.82rem/1 var(--mono); letter-spacing: 0.3em; text-transform: uppercase;
+        transform: rotate(-1.5deg); box-shadow: 0 6px 10px -4px rgba(30, 15, 0, 0.6);
+      }
+      .pinned { position: relative; transform: rotate(var(--r, 0deg)); filter: drop-shadow(0 12px 12px rgba(40, 20, 0, 0.42)); }
+      .pin {
+        position: absolute; z-index: 3; top: -9px; left: 50%; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%;
+        background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.9) 0 9%, var(--pc) 26%, var(--pd) 80%);
+        box-shadow: 4px 7px 5px rgba(25, 10, 0, 0.38), inset -2px -3px 4px rgba(0, 0, 0, 0.25);
+      }
+      .pin--red { --pc: #e94a3c; --pd: #8c1b12; }
+      .pin--blue { --pc: #3d7fe6; --pd: #173d8c; }
+      .pin--green { --pc: #43c26f; --pd: #15663a; }
+      .pin--yellow { --pc: #f6c93a; --pd: #8f6a00; }
+      .tape {
+        position: absolute; z-index: 3; top: -14px; left: 50%; width: 110px; height: 28px; margin-left: -55px; transform: rotate(-3deg);
+        background: url("/textures/grain.png") 0 0 / 90px, linear-gradient(180deg, rgba(255, 252, 240, 0.72), rgba(238, 228, 200, 0.62));
+        background-blend-mode: soft-light, normal;
+        clip-path: polygon(0 12%, 3% 0, 97% 0, 100% 10%, 98% 32%, 100% 52%, 97.5% 74%, 100% 90%, 97% 100%, 3% 100%, 0 90%, 2.5% 70%, 0 50%, 2% 30%);
+      }
+      /* the to-do notepad */
+      .todo {
+        width: min(100%, 21rem); padding: 2.3rem 1.3rem 1.2rem 1.4rem;
+        background:
+          radial-gradient(circle 5px at 50% 12px, rgba(60, 35, 10, 0.55) 92%, transparent) 0 0 / 22px 100% repeat-x,
+          repeating-linear-gradient(180deg, transparent 0 31px, rgba(90, 140, 210, 0.35) 31px 32px),
+          url("/textures/grain.png") 0 0 / 120px,
+          #fffbe9;
+        background-position: 0 0, 0 30px, 0 0, 0 0;
+        background-blend-mode: normal, normal, soft-light, normal;
+        font-family: var(--hand); font-weight: 700; color: #23306b;
+      }
+      .todo h3 { font-weight: 700; font-size: 30px; line-height: 32px; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+      .todo ul { list-style: none; }
+      .todo li { position: relative; padding-left: 30px; font-size: 22px; line-height: 32px; }
+      .todo li::before { content: ""; position: absolute; left: 0; top: 9px; width: 16px; height: 16px; border: 2px solid currentColor; border-radius: 2px; transform: rotate(-3deg); }
+      .todo li.done { color: #6b7093; }
+      .todo li.done::after { content: "✓"; position: absolute; left: 1px; top: -6px; font-size: 30px; color: #c8382c; }
+      .todo em { font-style: normal; color: #c8382c; }
+      /* a print of the detector's frame */
+      .print { width: min(100%, 25rem); padding: 12px 12px 10px; background: url("/textures/grain.png") 0 0 / 120px, #fbfaf5; background-blend-mode: soft-light, normal; }
+      .print img { display: block; width: 100%; height: auto; }
+      .print p { margin-top: 8px; font: 700 23px/1.1 var(--hand); color: #2b2317; text-align: center; }
+      .print p small { display: block; font-size: 0.72em; opacity: 0.7; }
+      /* sticky notes */
+      .sticky {
+        width: 10.5rem; aspect-ratio: 1; display: grid; place-items: center; padding: 1rem; text-align: center;
+        background: linear-gradient(to top left, rgba(0, 0, 0, 0.09), transparent 28%), linear-gradient(180deg, rgba(0, 0, 0, 0.05), transparent 16%), linear-gradient(180deg, var(--s1), var(--s2));
+        font: 700 25px/1.05 var(--hand); color: #2b2317;
+      }
+      .sticky small { display: block; margin-bottom: 4px; font-size: 0.66em; opacity: 0.72; }
+      .sticky--yellow { --s1: #fff480; --s2: #f7e257; }
+      .sticky--pink { --s1: #ffbad4; --s2: #f899bc; }
+      .sticky--blue { --s1: #b2e0ff; --s2: #8dccf7; }
+      .stickies { display: flex; flex-direction: column; gap: 1.8rem; }
+
+      /* the open items, as index rows */
+      .open { list-style: none; margin-top: 2.2rem; border-top: 1px solid var(--line); }
+      .open li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0.6rem clamp(2rem, 5vw, 5rem); padding: 1.5rem 0; border-bottom: 1px solid var(--line); }
+      .open b { font: 400 clamp(1.6rem, 2.6vw, 2.2rem)/1.05 var(--serif); letter-spacing: -0.01em; }
+      .open span { color: var(--ink); }
+
+      footer {
+        margin-top: clamp(5rem, 10vw, 8rem); padding: 2rem 0 3.5rem; border-top: 1px solid var(--line);
+        display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem;
+        font-size: 0.8rem; letter-spacing: 0.06em; color: var(--dim);
+      }
+      footer a { color: var(--ink); text-decoration: none; border-bottom: 1px solid rgba(var(--accent-rgb), 0.45); }
+      footer a:hover { color: var(--accent); }
+      footer nav { display: flex; gap: 1.6rem; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.72rem; }
+
+      /* ---------------------------------- narrow -------------------------------- */
+      @media (max-width: 56rem) {
+        .grid, .open li { grid-template-columns: minmax(0, 1fr); }
+        .tally i { display: none; }
+        .tally li { flex-wrap: wrap; gap: 0.2rem 1rem; }
+        .tally span { flex-basis: 100%; padding-left: 3.4rem; }
+        .hero__hint, .hero__rail { display: none; }
+      }
       @media (max-width: 40rem) {
-        body { font-size: 1rem; }
-        .ledger { grid-template-columns: repeat(2, 1fr); }
-        .ledger li:nth-child(3) { border-left: 0; padding-left: 0; }
-        .ledger li:nth-child(n + 3) { border-top: 1px solid var(--line); }
-        .ledger b { font-size: 2.1rem; }
-        .open li { grid-template-columns: 1fr; gap: 0.3rem; }
-        .bytes { font-size: 0.72rem; padding: 0.9rem 0.8rem; word-spacing: -0.25em; }
-        h2 { font-size: 1.8rem; margin-top: 3.2rem; }
+        body { font-size: 14.5px; }
+        .nav { padding: 1rem var(--gutter); font-size: 0.64rem; }
+        .nav span { gap: 1rem; }
+        .hero__rail { display: none; }
+        .hero__name { top: 17%; }
+        .hero__sub { top: 30%; font-size: 3.3vw; }
+        .note--chair, .note--tape, .note--s, .stroke--chair, .stroke--tape { display: none; }
+        .note--car { font-size: 72px; }
+        .stickies { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+        .sticky { width: 9rem; font-size: 22px; }
+        .keys p { margin-left: 0; flex-basis: 100%; }
+        .bytes small { font-size: 0.8rem; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .stroke { stroke-dashoffset: 0; }
+        .note { clip-path: none; }
+        .is-in .stroke, .is-in .note { animation: none; }
+        .hero__name, .hero__sub, .hero__rail, .hero__hint { opacity: 1; transform: none; transition: none; }
+        .crt__state .cur { animation: none; }
       }
     </style>
   </head>
   <body>
-    <nav class="top" aria-label="Site">
+    <nav class="nav" aria-label="Site">
       <a href="/">&larr; Brian Fu</a>
-      <a href="https://github.com/jiacheng-fu/mustang-autonomy" rel="noreferrer">Repository &#8599;</a>
+      <span>
+        <a href="https://github.com/jiacheng-fu/mustang-autonomy" rel="noreferrer">GitHub &#8599;</a>
+        <a href="https://github.com/jiacheng-fu/mustang-autonomy/blob/main/docs/protocol.md" rel="noreferrer">Protocol &#8599;</a>
+      </span>
     </nav>
-    <main>
-      <header>
-        <p class="eyebrow">Mustang Autonomy &middot; Dec 2026, in progress</p>
-        <h1>Making a stock toy car <em>drive itself</em></h1>
-        <p class="deck">The car is an 11 cm Bluetooth Mustang with no sensors, no computer and no interface but a phone app. So everything happens off the car: a webcam looking down at the floor, a laptop, and a radio protocol I had to dig out of the app first.</p>
-        <ul class="ledger">
-          <li><b>32</b><span>laps of a taped loop on the real car</span></li>
-          <li><b>93%</b><span>of frames where the network steers as its teacher would, on a session it never saw</span></li>
-          <li><b>0.9 px</b><span>median error of the learned car finder</span></li>
-          <li><b>9&times;</b><span>faster after compressing it, at the same position error</span></li>
-        </ul>
-      </header>
 
-      <figure class="wide">
-        <video src="/reels/mustang.mp4" poster="/shots/mustang-f0.jpg" autoplay muted loop playsinline controls preload="metadata"></video>
-        <figcaption>One lap from the overhead camera, sped up. A small network picks the steering (the L / &ndash; / R boxes); the throttle bursts and safety stops come from the classical follower it learned from. The green marker is the learned car finder, run on the recording afterwards.</figcaption>
-      </figure>
+    <header class="hero" id="hero">
+      <svg class="photo" viewBox="0 0 1280 720" role="img" aria-labelledby="hero-alt">
+        <title id="hero-alt">The overhead webcam's view: a dark wooden floor with a loop of blue painter's tape on it, the car parked inside the loop, and an office chair in the top-left corner. Handwritten notes point at the car, the tape and the chair.</title>
+        <image href="/mustang/floor.webp" width="1280" height="720" />
+        <g class="doodles">
+          <!-- "the car" -> the car -->
+          <text class="note note--car" style="--at: 1.1s; --dur: 0.45s" x="640" y="512" transform="rotate(-3 640 512)">the car</text>
+          <text class="note note--s" style="--at: 2.05s; --dur: 0.7s" x="644" y="548" transform="rotate(-3 644 548)">(11 cm, no sensors, no computer)</text>
+          <path class="stroke" pathLength="1" style="--at: 1.5s; --dur: 0.3s" d="M630 498 C612 494 596 500 581 512" />
+          <path class="stroke" pathLength="1" style="--at: 1.8s; --dur: 0.12s" d="M581 512 l20.5 -3.9 M581 512 l6.6 -19.9" />
+          <!-- the tape -->
+          <text class="note note--tape" style="--at: 2.8s; --dur: 0.8s" x="590" y="330" transform="rotate(-3 590 330)">~2.9 m of painter's tape</text>
+          <path class="stroke stroke--tape" pathLength="1" style="--at: 3.6s; --dur: 0.25s" d="M988 316 C1006 310 1020 300 1032 284" />
+          <path class="stroke stroke--tape" pathLength="1" style="--at: 3.85s; --dur: 0.12s" d="M1032 284 l-18.4 7.9 M1032 284 l-2.4 19.9" />
+          <!-- the chair -->
+          <text class="note note--chair" style="--at: 4.2s; --dur: 0.7s" x="36" y="350" transform="rotate(-4 36 350)">it gets stuck under this</text>
+          <path class="stroke stroke--chair" pathLength="1" style="--at: 4.9s; --dur: 0.25s" d="M150 312 C140 284 150 254 172 232" />
+          <path class="stroke stroke--chair" pathLength="1" style="--at: 5.15s; --dur: 0.12s" d="M172 232 l-19.5 4.2 M172 232 l-6.1 19" />
+        </g>
+      </svg>
+      <h1 class="hero__name">MUSTANG AUTONOMY</h1>
+      <p class="hero__sub">A toy car that drives itself</p>
+      <p class="hero__rail">Dec 2026 &mdash; now</p>
+      <a class="hero__hint" href="#read">Scroll to read &darr;</a>
+    </header>
 
-      <h2><span>01 &middot; Getting in</span>The car only listens to its own app</h2>
-      <p>There is no remote and no documentation. I decompiled the Android app, searched it for Bluetooth identifiers to find the service the car listens on, and read the class that builds the control packet. It turned out to be eight bytes, resent every 40 ms, with no pairing or encryption:</p>
-      <div class="bytes">66 &nbsp;<i>steer</i> &nbsp;80 &nbsp;<i>throttle</i> &nbsp;80 &nbsp;<i>flags</i> &nbsp;<i>xor</i> &nbsp;99<small>Header, steering, an unused channel, throttle, another unused channel, flags such as the lights, a checksum, footer.</small></div>
-      <p>Each guess was checked on the car: connect, blink the headlights, then drive. Two things the app hides came out of that. The steering has only three positions (left, centre, right) whatever value is sent, and the car keeps acting on its last packet, so a script that crashes leaves it driving. The <a href="https://github.com/jiacheng-fu/mustang-autonomy/blob/main/docs/protocol.md" rel="noreferrer">protocol write-up</a> has the rest.</p>
+    <main class="wrap" id="read">
+      <p class="lede">An 11&nbsp;cm Bluetooth Mustang with no sensors, no computer and no interface but a phone app. So everything happens off the car: a webcam looking down at the floor, a laptop, and a radio protocol I had to dig out of the app first. <span class="dim">The car itself only gained a sticker on the hood and a piece of cloth on the roof.</span></p>
 
-      <h2><span>02 &middot; Seeing</span>A webcam is the car's only sensor</h2>
-      <p>A 720p webcam looks down at the floor. The first car finder is plain colour work: a yellow sticker on the hood gives the position, and the shape of the car around it gives the heading. It finds the car in about 97% of frames while driving at night, but its colour ranges had to be retuned by hand between daylight and dusk.</p>
-      <p>So I trained a replacement: a 408,000-parameter network that outputs position and heading straight from the frame, trained on 5,654 recorded frames that the colour detector had labelled. On a dusk session kept out of training it lands a median 0.9 px and 1.3&deg; from the colour detector, and it finds the car in all 305 recorded frames where the colour detector lost it. It has not driven the car yet; that is the next visit to the room.</p>
+      <h2 class="label">So far</h2>
+      <ol class="tally">
+        <li><span class="n">01</span><b>32</b><i></i><span>laps of a taped loop, on the real car</span></li>
+        <li><span class="n">02</span><b>93%</b><i></i><span>of frames where the network steers as its teacher would, on a session it never saw</span></li>
+        <li><span class="n">03</span><b>0.9&nbsp;px</b><i></i><span>median error of the learned car finder</span></li>
+        <li><span class="n">04</span><b>9&times;</b><i></i><span>faster after compressing it, at the same position error</span></li>
+      </ol>
 
-      <h2><span>03 &middot; Driving</span>A weak motor decides the driving style</h2>
-      <p>The motor cannot crawl. Below a certain throttle the car does not move at all, and it needs a kick to break away, more with the wheels turned and more again in reverse. The tape follower therefore drives in short bursts and stops to turn on the spot when a bend is tighter than the car's 0.19 m turning circle. It laps a hand-taped loop, about 2.9 m round, three times in 95 seconds with one stop.</p>
-      <p>A small CNN then learned the steering by watching that follower: 27,908 samples over four rounds in which the network drives and the follower corrects it. It steered the real car for about 22 laps. On a session it never saw it picks the follower's steering in 93% of frames, and all but 1 of its 399 misses are straight against a turn, not left against right. The follower still handles throttle and the safety stops.</p>
+      <section class="part" aria-labelledby="h-in">
+        <p class="label">Getting in</p>
+        <div class="grid">
+          <h2 id="h-in">The car only listens to <em>its own app</em></h2>
+          <div class="copy">
+            <p>There is no remote and no documentation. I decompiled the Android app, searched it for Bluetooth identifiers to find the service the car listens on, and read the class that builds the control packet. Eight bytes, resent every 40&nbsp;ms, no pairing, no encryption. <span class="dim">This is it:</span></p>
+          </div>
+          <div class="wide">
+            <div class="machine">
+              <div class="crt" id="crt" tabindex="0" role="group" aria-label="The control packet. Focus here and hold the arrow keys to steer and drive; L toggles the lights.">
+                <div class="crt__top"><span>FU ][ &middot; BLE CONTROL PACKET</span><span>RESENT EVERY 40 MS</span></div>
+                <div class="bytes" aria-live="off">
+                  <span class="fixed"><b>66</b><small>HEAD</small></span>
+                  <span><b data-i="1">80</b><small>STEER</small></span>
+                  <span class="fixed"><b>80</b><small>&mdash;</small></span>
+                  <span><b data-i="3">80</b><small>THROTTLE</small></span>
+                  <span class="fixed"><b>80</b><small>&mdash;</small></span>
+                  <span><b data-i="5">00</b><small>FLAGS</small></span>
+                  <span><b data-i="6">00</b><small>XOR</small></span>
+                  <span class="fixed"><b>99</b><small>TAIL</small></span>
+                </div>
+                <div class="crt__state">] <span id="crt-state">STEER CENTRE &middot; THROTTLE NEUTRAL &middot; LIGHTS OFF</span><span class="cur">_</span></div>
+              </div>
+              <div class="keys" aria-label="Controls">
+                <button type="button" data-k="ArrowLeft" aria-label="Steer left">&larr;</button>
+                <button type="button" data-k="ArrowUp" aria-label="Forward">&uarr;</button>
+                <button type="button" data-k="ArrowDown" aria-label="Reverse">&darr;</button>
+                <button type="button" data-k="ArrowRight" aria-label="Steer right">&rarr;</button>
+                <button type="button" data-k="l" aria-label="Lights">L</button>
+                <p>Hold a key. Or click the screen and use your arrow keys.</p>
+              </div>
+            </div>
+            <figcaption>Built exactly as <code>mustang/protocol.py</code> builds it. Steering is <code>01</code>, <code>80</code> or <code>FF</code>, since the wheels only have three positions whatever value is sent; forward and reverse are the cruising throttle, <code>2A</code> either side of neutral. Nothing here talks to a car.</figcaption>
+          </div>
+          <div></div>
+          <div class="copy">
+            <p>Every guess was checked on the car: connect, blink the headlights, then drive. Two things the app hides came out of that. The steering has only three positions, and the car keeps acting on its last packet, so a script that crashes leaves it driving. <span class="dim">So the driver sends a stop on its way out, Ctrl+C included: the car is at rest 0.41&nbsp;s after the signal.</span></p>
+            <a class="more" href="https://github.com/jiacheng-fu/mustang-autonomy/blob/main/docs/protocol.md" rel="noreferrer">The protocol write-up <span aria-hidden="true">&#8599;</span></a>
+          </div>
+        </div>
+      </section>
 
-      <h2><span>04 &middot; Shrinking</span>Nine times faster for the same accuracy</h2>
-      <p>The car finder was the natural place to try model compression properly: narrower networks, distillation from the full one, pruning, and 8-bit weights, all scored on the same unseen session.</p>
-      <div class="scroll">
-        <table>
-          <thead><tr><th>Network</th><th>CPU per frame</th><th>File</th><th>Position, 95%</th><th>Heading, 90%</th></tr></thead>
-          <tbody>
-            <tr><td>Full</td><td>17.2 ms</td><td>1,595 kB</td><td>2.7 px</td><td>4.0&deg;</td></tr>
-            <tr><td>Half width</td><td>4.2 ms</td><td>403 kB</td><td>2.8 px</td><td>4.8&deg;</td></tr>
-            <tr><td>Full, 90% pruned</td><td>16.8 ms</td><td>286 kB zipped</td><td>3.0 px</td><td>5.0&deg;</td></tr>
-            <tr><td>Full, 8-bit</td><td>4.8 ms</td><td>420 kB</td><td>2.7 px</td><td>4.2&deg;</td></tr>
-            <tr class="pick"><td>Half width, 8-bit</td><td>1.8 ms</td><td>117 kB</td><td>2.7 px</td><td>5.4&deg;</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>Two results I did not expect. Distillation made every small network worse than simply training it on the labels, most likely because the labels are already clean and plentiful. And pruning three quarters of the weights cost no accuracy but saved no time, because scattered zeros are still multiplied.</p>
-      <figure class="wide">
-        <img class="chart" src="/mustang/compression.png" alt="Scatter plots of position and heading error against CPU time per frame for every version of the car finder" width="1536" height="578" />
-        <figcaption>Every version, error against CPU time. Lower left is better.</figcaption>
-      </figure>
+      <section class="part" aria-labelledby="h-see">
+        <p class="label">Seeing</p>
+        <div class="grid">
+          <h2 id="h-see">A webcam is the car's <em>only sensor</em></h2>
+          <div class="copy">
+            <p>A 720p webcam looks down at the floor. The first car finder is plain colour work: a yellow sticker on the hood gives the position, and the shape of the car around it gives the heading. It finds the car in about 97% of frames while driving at night. <span class="dim">Then the light changes, and every colour range has to be retuned by hand.</span></p>
+            <p>So I trained a replacement: a 408,000-parameter network that reads position and heading straight off the frame, trained on 5,654 recorded frames that the colour detector had labelled. On a dusk session kept out of training it lands a median 0.9&nbsp;px and 1.3&deg; from the colour detector, and it finds the car in all 305 recorded frames where the colour detector lost it. <span class="dim">It has not driven the car yet. That is the next visit to the room.</span></p>
+          </div>
+        </div>
+      </section>
 
-      <h2><span>05 &middot; Simulating</span>A simulator that had to learn about friction</h2>
-      <p>To plan and train without wearing out the battery, the simulator's car is fitted to 14,281 one-second stretches of real driving. The first model treated any throttle as the motor winning, and fell apart on the burst driving. Adding constant friction, a break-away threshold and a motor strength per recording brought its error after one second from 136 px to 14 px on stretches it never saw. The fitted motor strength falls from 1.17 to 0.74 over an afternoon of laps, which is the battery draining.</p>
-      <p>The simulator and a planner now run on a GPU, a few thousand scenes at a time, at about 35 million simulated plans a second. The planner reaches both targets in 98% of 2,000 random scenes.</p>
+      <section class="part" aria-labelledby="h-drive">
+        <p class="label">Driving</p>
+        <div class="grid">
+          <h2 id="h-drive">A weak motor decides <em>the driving style</em></h2>
+          <div class="copy">
+            <p>The motor cannot crawl. Below a certain throttle the car does not move at all, and it needs a kick to break away: more with the wheels turned, more again in reverse. So the tape follower drives in short bursts, and stops to turn on the spot when a bend is tighter than the car's 0.19&nbsp;m turning circle. It laps a hand-taped loop, about 2.9&nbsp;m round, three times in 95 seconds with one stop.</p>
+          </div>
+          <figure class="wide">
+            <div class="frame">
+              <video src="/reels/mustang.mp4" poster="/shots/mustang-f0.jpg" autoplay muted loop playsinline preload="metadata" aria-label="One lap of the taped loop from the overhead camera, at three times speed"></video>
+              <svg viewBox="0 0 1280 720" aria-hidden="true">
+                <text class="note" style="clip-path: none; font-size: 40px" x="770" y="648" transform="rotate(-3 770 648)">what the network sent</text>
+                <path class="stroke" style="stroke-dashoffset: 0; stroke-width: 4" d="M1112 628 C1140 636 1156 652 1164 672" />
+                <path class="stroke" style="stroke-dashoffset: 0; stroke-width: 4" d="M1164 672 l-1 -21 M1164 672 l-17 -12" />
+              </svg>
+            </div>
+            <figcaption>One lap from the overhead camera, three times real speed. The network picks the steering; the throttle bursts and the safety stops come from the classical follower it learned from. The green marker is the learned car finder, run over the recording afterwards.</figcaption>
+          </figure>
+          <div></div>
+          <div class="copy">
+            <p>A small CNN then learned the steering by watching that follower: 27,908 samples over four rounds in which the network drives and the follower corrects it. It steered the real car for about 22 laps. On a session it never saw it picks the follower's steering in 93% of frames, and all but 1 of its 399 misses are straight against a turn, not left against right. <span class="dim">The follower still handles throttle and the safety stops.</span></p>
+          </div>
+        </div>
+      </section>
 
-      <h2><span>06 &middot; Not done</span>What does not work yet</h2>
-      <ul class="open">
-        <li><b>Typed instructions</b><span>&ldquo;Go to the shoe, but first stop at the red box.&rdquo; A local language model orders the objects (27 of 30 test instructions right), an open-vocabulary detector finds them by name, and the car drives to each. Built and passing in simulation, where 93% of 410 visits are reached. Not yet run on the car.</span></li>
-        <li><b>A fast copy of the planner</b><span>A small network trained to imitate the planner reaches 85% where the planner reaches 98%. It crashes rarely now; mostly it fails to arrive in time.</span></li>
-        <li><b>One loop, one room</b><span>Every lap so far is on the same taped loop under the same camera. A second track shape is the test of whether the steering network learned to follow tape or learned this loop.</span></li>
-        <li><b>The learned car finder, live</b><span>Its numbers come from recordings. It has not yet replaced the colour detector while the car is moving.</span></li>
-      </ul>
-      <figure>
-        <img src="/mustang/found.jpg" alt="An overhead camera frame with an office chair and a door circled and labelled" width="1280" height="720" />
-        <figcaption>The detector on a real frame from the overhead camera, asked for &ldquo;office chair&rdquo; and &ldquo;door&rdquo;. It was never trained on this room.</figcaption>
-      </figure>
+      <section class="part" aria-labelledby="h-shrink">
+        <p class="label">Shrinking</p>
+        <div class="grid">
+          <h2 id="h-shrink">Nine times faster, <em>same accuracy</em></h2>
+          <div class="copy">
+            <p>The car finder was the natural place to try model compression properly: narrower networks, distillation from the full one, pruning, and 8-bit weights, all scored on the same unseen session and timed on four CPU cores.</p>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Network</th><th>CPU per frame</th><th>File</th><th>Position, 95%</th><th>Heading, 90%</th></tr></thead>
+              <tbody>
+                <tr><td>Full</td><td>17.2 ms</td><td>1,595 kB</td><td>2.7 px</td><td>4.0&deg;</td></tr>
+                <tr><td>Half width</td><td>4.2 ms</td><td>403 kB</td><td>2.8 px</td><td>4.8&deg;</td></tr>
+                <tr><td>Full, 90% pruned</td><td>16.8 ms</td><td>286 kB zipped</td><td>3.0 px</td><td>5.0&deg;</td></tr>
+                <tr><td>Full, 8-bit</td><td>4.8 ms</td><td>420 kB</td><td>2.7 px</td><td>4.2&deg;</td></tr>
+                <tr class="pick"><td>Half width, 8-bit</td><td>1.8 ms</td><td>117 kB</td><td>2.7 px</td><td>5.4&deg;</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figure class="wide">
+            <div class="chartbox" data-scrollable>
+<svg class="chart" viewBox="0 0 900 470" role="img" aria-labelledby="chart-t">
+<title id="chart-t">Position error (95th percentile) against CPU time per frame, for every version of the car finder. The half-width 8-bit network sits at the same error as the full one, at a tenth of the time.</title>
+<line class="g" x1="116.4" x2="116.4" y1="44" y2="414"/><text class="t" x="116.4" y="436" text-anchor="middle">1 ms</text>
+<line class="g" x1="279.1" x2="279.1" y1="44" y2="414"/><text class="t" x="279.1" y="436" text-anchor="middle">2 ms</text>
+<line class="g" x1="494.2" x2="494.2" y1="44" y2="414"/><text class="t" x="494.2" y="436" text-anchor="middle">5 ms</text>
+<line class="g" x1="656.9" x2="656.9" y1="44" y2="414"/><text class="t" x="656.9" y="436" text-anchor="middle">10 ms</text>
+<line class="g" x1="819.6" x2="819.6" y1="44" y2="414"/><text class="t" x="819.6" y="436" text-anchor="middle">20 ms</text>
+<line class="g" x1="64" x2="872" y1="335.5" y2="335.5"/><text class="t" x="54" y="339.5" text-anchor="end">3 px</text>
+<line class="g" x1="64" x2="872" y1="223.4" y2="223.4"/><text class="t" x="54" y="227.4" text-anchor="end">4 px</text>
+<line class="g" x1="64" x2="872" y1="111.3" y2="111.3"/><text class="t" x="54" y="115.3" text-anchor="end">5 px</text>
+<text class="t" x="872" y="464" text-anchor="end">CPU time per frame (log) →</text>
+<text class="t" x="64" y="24">↑ position error, 95% of frames</text>
+<circle class="p-plain" cx="784.2" cy="369.2" r="6"/>
+<circle class="p-plain" cx="453.3" cy="357.9" r="6"/>
+<circle class="p-plain" cx="279.1" cy="279.5" r="6"/>
+<circle class="p-plain" cx="138.8" cy="167.3" r="6"/>
+<path class="p-dist" d="M469.6 285.7l10 10m0 -10l-10 10"/>
+<path class="p-dist" d="M285.5 196.0l10 10m0 -10l-10 10"/>
+<path class="p-dist" d="M111.4 72.6l10 10m0 -10l-10 10"/>
+<path class="p-dist" d="M262.1 285.7l10 10m0 -10l-10 10"/>
+<path class="p-dist" d="M154.2 218.4l10 10m0 -10l-10 10"/>
+<path class="p-dist" d="M262.1 83.8l10 10m0 -10l-10 10"/>
+<rect class="p-prune" x="787.3" y="352.9" width="10" height="10"/>
+<rect class="p-prune" x="788.6" y="364.2" width="10" height="10"/>
+<rect class="p-prune" x="773.7" y="330.5" width="10" height="10"/>
+<circle class="p-int8" cx="484.6" cy="369.2" r="6"/>
+<circle class="p-int8" cx="159.2" cy="290.7" r="6"/>
+<circle class="p-int8" cx="254.4" cy="156.1" r="6"/>
+<circle class="p-ring" cx="254.4" cy="369.2" r="13"/><circle class="p-pick" cx="254.4" cy="369.2" r="7"/>
+<text class="t t--ink" x="794.2" y="395.2" text-anchor="end">full network</text>
+<path class="mk" pathLength="1" d="M750.2 329.2 C600.2 299.2 374.4 307.2 271.4 354.2"/>
+<path class="mk" pathLength="1" d="M271.4 354.2 l19.9 1.4 M271.4 354.2 l12.0 -16.0"/>
+<text class="mk-note" x="526.4" y="299.2" transform="rotate(-2 526.4 299.2)">same error, 9× faster</text>
+<text class="mk-note mk-note--s" x="126.4" y="413.2" transform="rotate(-3 126.4 413.2)">use this one</text>
+<circle class="p-plain" cx="622" cy="60.818181818181756" r="5"/>
+<text class="t" x="636" y="64.81818181818176">trained at that width</text>
+<circle class="p-int8" cx="622" cy="84.81818181818176" r="5"/>
+<text class="t" x="636" y="88.81818181818176">8-bit weights</text>
+<rect class="p-prune" x="617.5" y="104.31818181818176" width="9" height="9"/>
+<text class="t" x="636" y="112.81818181818176">pruned</text>
+<path class="p-dist" d="M617.5 128.31818181818176l9 9m0 -9l-9 9"/>
+<text class="t" x="636" y="136.81818181818176">distilled</text>
+</svg>
+            </div>
+            <figcaption>Every version I tried. Lower left is better.</figcaption>
+          </figure>
+          <div></div>
+          <div class="copy">
+            <p>Two results I did not expect. Distillation made every small network worse than simply training it on the labels, most likely because the labels are already clean and plentiful. And pruning three quarters of the weights cost no accuracy but saved no time. <span class="dim">Scattered zeros still get multiplied.</span></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="part" aria-labelledby="h-sim">
+        <p class="label">Simulating</p>
+        <div class="grid">
+          <h2 id="h-sim">A simulator that had to learn <em>about friction</em></h2>
+          <div class="copy">
+            <p>To plan and train without wearing out the battery, the simulator's car is fitted to 14,281 one-second stretches of real driving. The first model treated any throttle as the motor winning, and fell apart on the burst driving. Adding constant friction, a break-away threshold and a motor strength per recording brought its error after one second from 136&nbsp;px to 14&nbsp;px on stretches it never saw. <span class="dim">The fitted motor strength falls from 1.17 to 0.74 over an afternoon of laps. That is the battery draining.</span></p>
+            <p>The simulator and a planner now run on a GPU, a few thousand scenes at a time, at about 35 million simulated plans a second. The planner reaches both targets in 98% of 2,000 random scenes.</p>
+          </div>
+        </div>
+      </section>
     </main>
-    <footer>
-      <span>Python &middot; PyTorch &middot; OpenCV &middot; Bluetooth LE</span>
-      <a href="https://github.com/jiacheng-fu/mustang-autonomy" rel="noreferrer">github.com/jiacheng-fu/mustang-autonomy</a>
-      <a href="/">brianfu.dev</a>
-    </footer>
+
+    <section class="board" aria-labelledby="h-board">
+      <h2 class="tag" id="h-board">Not done yet</h2>
+      <div class="board__in">
+        <div class="pinned todo" style="--r: -2deg">
+          <span class="pin pin--red" aria-hidden="true"></span>
+          <h3>to do:</h3>
+          <ul>
+            <li class="done">talk to the car</li>
+            <li class="done">laps on tape (32)</li>
+            <li class="done">a network that steers</li>
+            <li class="done">shrink the car finder</li>
+            <li>typed instructions, <em>on the car</em></li>
+            <li>a second track</li>
+            <li>car finder, live</li>
+            <li>planner copy: 85% &rarr; 98%</li>
+          </ul>
+        </div>
+        <figure class="pinned print" style="--r: 2.2deg">
+          <span class="tape" aria-hidden="true"></span>
+          <img src="/mustang/found.jpg" alt="An overhead camera frame with an office chair and a door outlined and labelled by the detector" width="1280" height="720" loading="lazy" />
+          <p>asked for &ldquo;office chair&rdquo; and &ldquo;door&rdquo;<small>never trained on this room</small></p>
+        </figure>
+        <div class="stickies">
+          <div class="pinned sticky sticky--yellow" style="--r: 3deg"><span class="pin pin--blue" aria-hidden="true"></span><p><small>battery:</small>81% &rarr; 37% in ten minutes</p></div>
+          <div class="pinned sticky sticky--pink" style="--r: -3.5deg"><span class="pin pin--green" aria-hidden="true"></span><p><small>steering:</small>left, centre, right. that's it.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <ul class="open">
+        <li><b>Typed instructions</b><span>&ldquo;Go to the shoe, but first stop at the red box.&rdquo; A local language model orders the objects (27 of 30 test instructions right), an open-vocabulary detector finds them by name, and the car drives to each. Built and passing in simulation, where 93% of 410 visits are reached. <span class="dim">Not yet run on the car.</span></span></li>
+        <li><b>A second track</b><span>Every lap so far is on the same taped loop under the same camera. A second shape is the test of whether the steering network learned to follow tape, or learned this loop.</span></li>
+        <li><b>The car finder, live</b><span>Its numbers come from recordings. <span class="dim">It has not yet replaced the colour detector while the car is moving.</span></span></li>
+        <li><b>A fast copy of the planner</b><span>A small network trained to imitate the planner reaches 85% where the planner reaches 98%. It rarely crashes now; mostly it fails to arrive in time.</span></li>
+      </ul>
+
+      <footer>
+        <p>All of it is on <a href="https://github.com/jiacheng-fu/mustang-autonomy" rel="noreferrer">GitHub</a>. <span class="dim">Including the parts that don&rsquo;t work yet.</span></p>
+        <nav aria-label="More">
+          <a href="/">&larr; brianfu.dev</a>
+          <a href="https://github.com/jiacheng-fu/maisto-ble-car" rel="noreferrer">BLE library &#8599;</a>
+        </nav>
+      </footer>
+    </div>
+
+    <script>
+      /* The hero draws itself in once its faces are here (the notes are Caveat;
+         drawn before it loads they would write out in a fallback hand). */
+      (function () {
+        var hero = document.getElementById("hero");
+        var go = function () { hero.classList.add("is-in"); };
+        if (document.fonts && document.fonts.load) {
+          Promise.race([
+            Promise.all([document.fonts.load('700 46px "Caveat"'), document.fonts.load('200 100px "Inter Tight"')]),
+            new Promise(function (r) { setTimeout(r, 1500); }),
+          ]).then(go, go);
+        } else go();
+      })();
+
+      /* The packet, built as mustang/protocol.py builds it:
+         66 steer 80 throttle 80 flags (steer^80^throttle^80^flags) 99,
+         steer = 80 + 7F * s, throttle = 80 + 2A * t, flags 40 for the lights. */
+      (function () {
+        var crt = document.getElementById("crt");
+        var cells = crt.querySelectorAll("b[data-i]");
+        var state = document.getElementById("crt-state");
+        var held = {};
+        var lights = false;
+        var last = [];
+        var hex = function (v) { return (v < 16 ? "0" : "") + v.toString(16).toUpperCase(); };
+        function render() {
+          var s = (held.ArrowRight ? 1 : 0) - (held.ArrowLeft ? 1 : 0);
+          var t = (held.ArrowUp ? 1 : 0) - (held.ArrowDown ? 1 : 0);
+          var steer = 0x80 + 0x7f * s;
+          var thr = 0x80 + 0x2a * t;
+          var flags = lights ? 0x40 : 0;
+          var p = [0x66, steer, 0x80, thr, 0x80, flags, steer ^ 0x80 ^ thr ^ 0x80 ^ flags, 0x99];
+          cells.forEach(function (c) {
+            var i = +c.dataset.i;
+            if (last[i] !== undefined && last[i] !== p[i]) {
+              c.classList.add("is-hot");
+              requestAnimationFrame(function () { requestAnimationFrame(function () { c.classList.remove("is-hot"); }); });
+            }
+            c.textContent = hex(p[i]);
+          });
+          last = p;
+          state.textContent =
+            "STEER " + (s < 0 ? "FULL LEFT" : s > 0 ? "FULL RIGHT" : "CENTRE") +
+            " \u00b7 THROTTLE " + (t > 0 ? "FORWARD" : t < 0 ? "REVERSE" : "NEUTRAL") +
+            " \u00b7 LIGHTS " + (lights ? "ON" : "OFF");
+        }
+        var keys = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1 };
+        function btn(k) { return document.querySelector('.keys button[data-k="' + k + '"]'); }
+        function press(k, down) {
+          if (k === "l" || k === "L") {
+            if (down) { lights = !lights; render(); }
+            var b = btn("l"); if (b) b.classList.toggle("is-down", down);
+            return;
+          }
+          if (!keys[k] || !!held[k] === down) return;
+          held[k] = down;
+          var b2 = btn(k); if (b2) b2.classList.toggle("is-down", down);
+          render();
+        }
+        crt.addEventListener("keydown", function (e) {
+          if (keys[e.key] || e.key === "l" || e.key === "L") { e.preventDefault(); if (!e.repeat) press(e.key, true); }
+        });
+        crt.addEventListener("keyup", function (e) { if (keys[e.key] || e.key === "l" || e.key === "L") press(e.key, false); });
+        crt.addEventListener("blur", function () { Object.keys(held).forEach(function (k) { press(k, false); }); });
+        document.querySelectorAll(".keys button").forEach(function (b) {
+          var k = b.dataset.k;
+          b.addEventListener("pointerdown", function (e) { e.preventDefault(); b.setPointerCapture(e.pointerId); press(k, true); });
+          var up = function () { press(k, false); };
+          b.addEventListener("pointerup", up);
+          b.addEventListener("pointercancel", up);
+          b.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); press(k, true); } });
+          b.addEventListener("keyup", function (e) { if (e.key === "Enter" || e.key === " ") press(k, false); });
+        });
+        render();
+      })();
+    </script>
   </body>
 </html>

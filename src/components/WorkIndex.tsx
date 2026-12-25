@@ -115,13 +115,15 @@ export default function WorkIndex({
                 aria-current={n === i}
                 onMouseEnter={() => setI(n)}
                 onFocus={() => setI(n)}
-                /* With a mouse, hover selects and a click opens the repo. A
-                   phone has no hover: there a tap is the selection, and the
-                   repo is the card's own link (Brian, 2026-11-25: tapping a
-                   project "sends you straight to github"). */
+                /* With a mouse, hover selects and a click opens the project:
+                   its write-up on this site where it has one, else the repo.
+                   A phone has no hover: there a tap is the selection, and the
+                   links are on the card (Brian, 2026-11-25: tapping a project
+                   "sends you straight to github"). */
                 onClick={() => {
-                  if (window.matchMedia("(hover: hover)").matches) window.open(p.repo, "_blank", "noopener");
-                  else setI(n);
+                  if (!window.matchMedia("(hover: hover)").matches) setI(n);
+                  else if (p.writeup) window.location.assign(p.writeup);
+                  else window.open(p.repo, "_blank", "noopener");
                 }}
               >
                 <span className="wx__num">{pad(n)}</span>
