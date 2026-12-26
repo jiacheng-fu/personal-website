@@ -49,7 +49,8 @@ export const skills = [
  * Only real repos. Team builds are called team builds (Wild West was a
  * HowdyHack team project; Brian asked for it not to be narrowed to one role).
  * Dates are when the work happened, not when the repo was pushed to GitHub:
- * Project Horizon has been going since 2023 but the repo was created in 2026.
+ * Lanterns of Halewick has been going since 2023 (as Project Horizon until
+ * December 2026) but the repo was created in 2026.
  */
 /* What the projector throws on the screen.
  *
@@ -59,10 +60,10 @@ export const skills = [
  * rectangle. Drop an mp4 in public/reels and set `clip` to light it up.
  *
  * Only real material: Axle is a capture of its current frontend, Wild West is
- * the game's own background art from its repo. Horizon and CarStatus need
- * footage recorded - neither can be captured from here (one is a Unity
- * build, the other a CLI against a live car - CarStatus has since been
- * recorded against a Smartcar Simulator car instead).
+ * the game's own background art from its repo. Lanterns of Halewick is the
+ * game itself, filmed by its own play-test script (PlayTest.Reel in the game's
+ * repo): every frame is real play, and the fight is the game's test bot
+ * playing. CarStatus is recorded against a Smartcar Simulator car.
  *
  * DeskStats is the real app's own code (unmodified sources, driven by real
  * click events) recorded on this machine with live readings; only the pointer
@@ -113,12 +114,12 @@ export const projects: Project[] = [
     stack: ["Python", "PyTorch", "OpenCV", "Bluetooth LE"],
   },
   {
-    title: "Project Horizon",
-    reel: { clip: "/reels/horizon.mp4", still: "/shots/horizon.jpg", poster: "/shots/horizon-f0.jpg" },
+    title: "Lanterns of Halewick",
+    reel: { clip: "/reels/halewick.mp4", still: "/shots/halewick.jpg", poster: "/shots/halewick-f0.jpg" },
     years: "2023 — now",
-    repo: "https://github.com/jiacheng-fu/project-horizon",
+    repo: "https://github.com/jiacheng-fu/lanterns-of-halewick",
     blurb:
-      "A narrative exploration game, solo. Branching dialogue with voiceover sync, third-person traversal, and a life system.",
+      "A 2.5D fantasy action RPG: a lantern-lit harbour town, three villages, real-time party combat, and a rowing boat out to the lighthouse. It began in 2023 as Project Horizon, a narrative exploration game.",
     stack: ["C#", "Unity"],
   },
   {

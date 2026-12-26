@@ -105,7 +105,7 @@ const BASE: Case[] = [
   { kind: "fact", q: "how many tickets did he resolve at thingsx", fact: ["40"] },
   /* ...and the August resume's projects the new one no longer lists */
   { kind: "fact", q: "what did he build at howdyhack", fact: ["frontend"] },
-  { kind: "fact", q: "tell me about project horizon", fact: ["Unity"] },
+  { kind: "fact", q: "tell me about lanterns of halewick", fact: ["Unity"] },
 
   { kind: "absent", q: "has he used go", forbid: ["yes, he has used go"], note: "not in the corpus; must decline, not invent" },
   { kind: "absent", q: "does he know kubernetes", note: "not in the corpus" },
