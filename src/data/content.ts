@@ -59,7 +59,8 @@ export const skills = [
  * there being no footage yet, and on-theme, rather than a broken black
  * rectangle. Drop an mp4 in public/reels and set `clip` to light it up.
  *
- * Only real material: Axle is a capture of its current frontend, Wild West is
+ * Only real material: Axle is its current code running locally on live
+ * listings, with only the pointer drawn in. Wild West is
  * the game's own background art from its repo. Lanterns of Halewick is the
  * game itself, filmed by its own play-test script (PlayTest.Reel in the game's
  * repo): every frame is real play, and the fight is the game's test bot
@@ -96,7 +97,7 @@ export const projects: Project[] = [
     years: "2026 — now",
     repo: "https://github.com/jiacheng-fu/axle",
     blurb:
-      "AI-powered used-car search — describe what you want in plain English and it finds, ranks, and compares real listings from nearby dealers. Deployed on AWS.",
+      "Used-car search in plain English: describe what you want and it finds, ranks, and compares real listings from nearby dealers. It underlines the words it understood and shows what each car meets. Deployed on AWS.",
     stack: ["Python", "FastAPI", "AWS Lambda", "React"],
   },
   {
@@ -170,6 +171,6 @@ export const flagship = {
   live: "https://d1j3m9qdbgs5ik.cloudfront.net",
   repo: "https://github.com/jiacheng-fu/axle",
   blurb:
-    "Describe the car you want in plain English and get back ranked real listings. An LLM pipeline turns free-form text into validated JSON, and a 10-level constraint-relaxation algorithm makes sure you get useful matches instead of an empty page when nothing satisfies every filter. It runs serverless on Lambda with a DynamoDB cache that keeps the whole thing inside a 1,000-call/month API budget.",
-  stack: ["React", "FastAPI", "AWS Lambda", "DynamoDB", "PostgreSQL"],
+    "Describe the car you want in plain English and get back ranked real listings. Axle underlines the words it understood, scores every car against your request, and when nothing fits, loosens it in up to ten steps and says what changed. It runs serverless on Lambda with a DynamoDB cache that keeps the whole thing inside a 1,000-call/month API budget.",
+  stack: ["React", "FastAPI", "AWS Lambda", "DynamoDB"],
 };

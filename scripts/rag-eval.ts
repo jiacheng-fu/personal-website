@@ -187,7 +187,7 @@ const ADJACENT: Case[] = [
   { q: "what language is the compiler work written in", want: "United Micro", fact: "C++" },
   { q: "has he written any c#", want: ["Languages", "Halewick", "Skills"], fact: "C#" },
   { q: "what did he build the car app's backend with", want: "Axle", fact: "FastAPI" },
-  { q: "what database does axle use", want: "Axle", fact: "PostgreSQL" },
+  { q: "what database does axle use", want: "Axle", fact: "DynamoDB" },
   { q: "has he used a nosql database", want: ["Axle", "Cloud"], fact: "DynamoDB" },
   { q: "has he deployed anything real people use", want: ["Axle", "United Micro", "Overview"], fact: "cloudfront" },
   { q: "does he know how to test his code", want: ["ThingsX", "Systems"], fact: "unit tests" },

@@ -57,7 +57,7 @@ const BASE: Case[] = [
   { kind: "fact", q: "what language is the compiler work written in", fact: ["C++"] },
   { kind: "fact", q: "has he written any c#", fact: ["C#"] },
   { kind: "fact", q: "what did he build the car app's backend with", fact: ["FastAPI"] },
-  { kind: "fact", q: "what database does axle use", fact: ["PostgreSQL"] },
+  { kind: "fact", q: "what database does axle use", fact: ["DynamoDB"] },
   { kind: "fact", q: "has he used a nosql database", fact: ["DynamoDB"] },
   { kind: "fact", q: "has he deployed anything real people use", fact: ["cloudfront"] },
   { kind: "fact", q: "does he know how to test his code", fact: ["unit test"] },
