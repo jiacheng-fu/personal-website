@@ -87,7 +87,7 @@
       "section": "Projects",
       "title": "Wild West Party Game",
       "dates": "Sep 2024",
-      "text": "Wild West Party Game is a real-time multiplayer western party game that Brian built with a team in 24 hours at HowdyHack 2024, in September 2024. In Wild West Party Game, players join a lobby from their phones for drawing and prompt rounds, with AI-generated art. Brian's work on Wild West Party Game included its inter-scene mechanics, transitions, and UI, for a working multiplayer prototype with real-time connectivity across distinct client states. Wild West Party Game was built with Next.js, TypeScript, React, Socket.IO, Python, and OpenAI."
+      "text": "Wild West Party Game is a real-time multiplayer western party game that Brian built with a team in 24 hours at HowdyHack 2024, in September 2024. In Wild West Party Game, players join a lobby from their phones: an outlaw draws a crime, a witness sees it for a few seconds and describes it from memory, sketch artists draw it from the witness's words alone, and the players vote on the results. The hackathon version of Wild West Party Game used OpenAI to paint the crimes; Brian rebuilt the game in December 2026 so players draw them by hand, with AI painting optional. Brian's work on Wild West Party Game included its inter-scene mechanics, transitions, and UI, for a working multiplayer prototype with real-time connectivity across distinct client states. Wild West Party Game was built with Next.js, TypeScript, React, Socket.IO, Python, and OpenAI."
     },
     {
       "id": 12,

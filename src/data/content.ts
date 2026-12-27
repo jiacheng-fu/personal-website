@@ -128,7 +128,7 @@ export const projects: Project[] = [
     years: "2024",
     repo: "https://github.com/jiacheng-fu/wild-west-party-game",
     blurb:
-      "A live-multiplayer western party game, built as a team in 24 hours at HowdyHack 2024. Players join a lobby from their phones for drawing and prompt rounds, with AI-generated art.",
+      "A live-multiplayer western party game, built as a team in 24 hours at HowdyHack 2024. One player draws a crime, a witness describes it from memory, and everyone else has to sketch it from those words. Rebuilt in 2026.",
     stack: ["Next.js", "TypeScript", "Socket.IO", "Python", "OpenAI"],
   },
   {
