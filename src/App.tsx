@@ -6,7 +6,7 @@ import { installDebugPause } from "./lib/debugPause";
 import Cursor from "./components/Cursor";
 import KeyboardSection from "./components/KeyboardSection";
 import RagSection from "./components/RagSection";
-import WorkIndex from "./components/WorkIndex";
+import WorkDisks from "./components/WorkDisks";
 import Hero from "./components/Hero";
 import { Magnetic } from "./components/Bits";
 import { useSectionNav } from "./hooks/useSectionNav";
@@ -171,8 +171,6 @@ export default function App() {
   /* ticks when the index is arrived at via the handoff, so it can skip the row
      entrance the overlay has already performed */
   const [handed, setHanded] = useState(false);
-  /* the index lends its titles to the handoff for the trip back into the glass */
-  const [lifting, setLifting] = useState(false);
   const [boot, setBoot] = useState(0);
   const [leaving, setLeaving] = useState(0);
   /* ultrawide: ask once per session how the 16:9 clips should be shown */
@@ -226,16 +224,15 @@ export default function App() {
           setHanded(true);
         });
       }
-      /* Back up is a different scene, not this one rewound: the black only has
+      /* Back up is a different scene, not this one rewound: the cover only has
          to cover the jump, and the terminal it lands on is played out
          afterwards (the machine cannot be revealed until the page is in front
-         of it). Self-contained: it lands the page itself under the black and
+         of it). Self-contained: it lands the page itself under the cover and
          holds the nav lock for the whole scene, so there is nothing to do
          afterwards. */
       if (from === 3 && to === 2) {
         setHanded(false);
-        setLifting(true);
-        return handoff.current.runBack().finally(() => setLifting(false));
+        return handoff.current.runBack();
       }
     }
     if (!transitionAllowed() || !player.current) return null;
@@ -789,7 +786,7 @@ export default function App() {
           </Panel>
 
           <Panel id="work" label={SECTION_NAMES[3]} active={index === 3} className="panel--work">
-            <WorkIndex active={index === 3} near={index >= 2} handed={handed} lifting={lifting} />
+            <WorkDisks active={index === 3} near={index >= 2} handed={handed} />
           </Panel>
 
           <Panel id="contact" label={SECTION_NAMES[4]} active={index === 4} className="panel--sheet">

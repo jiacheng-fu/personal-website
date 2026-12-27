@@ -1,0 +1,131 @@
+/* ---------------------------------------------------------------------------
+   Selected work: the desk with the disks (WorkDisks.tsx)
+
+   --u is a hundredth of the largest 16:9 box that fits the window, so the
+   scene is laid out like a slide and scales as one piece.
+   --------------------------------------------------------------------------- */
+:root {
+  /* the room, also painted by the handoff before this section is on screen */
+  --dk-room: linear-gradient(0deg, rgba(4, 16, 20, 0.6), transparent 34%), radial-gradient(75% 85% at 68% 34%, #2b6470, #17414b 55%, #0e2b33);
+}
+.panel.panel--work { background: var(--dk-room); }
+.dk {
+  --u: min(1vw, 1.7778dvh);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: calc(var(--u) * 32) calc(var(--u) * 57);
+  justify-content: center;
+  align-items: center;
+  gap: calc(var(--u) * 2.6);
+  padding: calc(var(--u) * 4.2) calc(var(--u) * 3.4) calc(var(--u) * 1) 0;
+  color: #f6f1e2;
+  font-family: var(--font-grotesk);
+}
+.dk__left { position: relative; z-index: 2; }
+.dk__label { font: 400 max(0.82rem, calc(var(--u) * 1)) / 1.2 var(--font-grotesk); opacity: 0.8; }
+
+/* ---- the disks ---- */
+.dk__disks { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 0.9) calc(var(--u) * 0.8); margin: calc(var(--u) * 1.5) 0 calc(var(--u) * 2.2); padding: 0; }
+.dk__disks li { position: relative; aspect-ratio: 180 / 186; transition: opacity 0.25s ease, translate 0.75s cubic-bezier(0.3, 1.45, 0.45, 1), scale 0.75s cubic-bezier(0.3, 1.45, 0.45, 1); transition-delay: calc(var(--n) * 60ms); }
+/* the empty place of the one in the drive */
+.dk__disks li.is-in::before { content: ""; position: absolute; inset: 1%; border: 1.5px dashed rgba(246, 241, 226, 0.34); border-radius: 6px; }
+.dk__disks li.is-in .disk { visibility: hidden; }
+.disk { position: absolute; inset: 0; border: 0; padding: 0; background: none; color: #1d1a14; cursor: inherit; transform: rotate(var(--tilt)); transition: transform 0.3s var(--ease); }
+.disk:hover { transform: translateY(-6%) rotate(calc(var(--tilt) * 0.4)); }
+.disk__face { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* a box shadow, not a filter: eight filtered drawings popping up together dropped frames */
+.disk::before { content: ""; position: absolute; inset: 3% 2% 0; border-radius: 6px; box-shadow: 0 calc(var(--u) * 0.45) calc(var(--u) * 0.9) rgba(0, 0, 0, 0.42); }
+.disk__name { position: absolute; left: 11.5%; right: 11.5%; top: 70.5%; bottom: 1.5%; display: flex; align-items: center; justify-content: center; }
+.disk__name > span { font: 700 max(0.68rem, calc(var(--u) * 1.14)) / 0.86 "Caveat", cursive; text-align: center; text-wrap: balance; padding: 0 0.2em; }
+.dk button:focus-visible, .dk a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 3px; }
+
+.dk__boxes { display: flex; align-items: center; gap: 0.7rem; margin: calc(var(--u) * -0.9) 0 calc(var(--u) * 1.4); font-size: max(0.82rem, calc(var(--u) * 1)); line-height: 1; }
+.dk__boxes button { width: 2rem; height: 2rem; border-radius: 50%; border: 1.5px solid currentColor; background: none; color: inherit; font: inherit; cursor: inherit; }
+.dk__boxes button:disabled { opacity: 0.35; }
+.dk__boxes button:hover:not(:disabled) { background: #f6f1e2; color: #0e2b33; }
+
+/* ---- what is on the disk ---- */
+.dk__copy { display: grid; gap: calc(var(--u) * 0.85); min-height: calc(var(--u) * 19); align-content: start; animation: dk-in 0.5s 0.3s var(--ease) both; }
+.dk__copy.is-empty { visibility: hidden; animation: none; }
+@keyframes dk-in { from { opacity: 0; transform: translateY(14px); } }
+.dk__copy h3 { font: 400 calc(var(--u) * 3.1) / 1 var(--font-display); letter-spacing: -0.015em; }
+.dk__years { font: 400 max(0.8rem, calc(var(--u) * 1)) / 1 var(--font-grotesk); letter-spacing: 0; opacity: 0.8; margin-left: 0.5em; white-space: nowrap; }
+.dk__blurb { font-size: max(0.92rem, calc(var(--u) * 1.16)); line-height: 1.5; text-wrap: pretty; }
+.dk__stack { font-size: max(0.8rem, calc(var(--u) * 1)); line-height: 1.4; opacity: 0.8; }
+.dk__links { display: flex; gap: calc(var(--u) * 1.8); font-size: max(0.9rem, calc(var(--u) * 1.1)); font-weight: 500; line-height: 1.3; }
+.dk__links a { border-bottom: 1.5px solid currentColor; padding-bottom: 2px; }
+.dk__links a:hover { color: #ffd36b; }
+
+/* ---- the machine: the shell is lib/machineShape.ts, in a 700 x 600 box ---- */
+.dk__machine { position: relative; aspect-ratio: 700 / 600; container-type: inline-size; }
+.dk__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dk__glass { position: absolute; left: 6.4286%; top: 10.3333%; width: 87.1429%; height: 57.1667%; border-radius: 1.2cqw; overflow: hidden; background: radial-gradient(120% 100% at 50% 45%, #0b1c0d 0%, #061007 78%); }
+.dk__glass::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), transparent 32%); box-shadow: inset 0 0 3cqw rgba(0, 0, 0, 0.5); }
+.dk__glass video, .dk__glass img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dk__glass .is-off { visibility: hidden; }
+.dk__load { position: absolute; left: 4%; top: 6%; right: 4%; font: 400 4.2cqw / 1.3 "VT323", monospace; color: #6cff8e; }
+.dk__load i { display: inline-block; width: 0.5em; height: 0.85em; margin-left: 0.3em; vertical-align: -0.1em; background: currentColor; animation: dk-blink 0.8s steps(2, jump-none) infinite; }
+@keyframes dk-blink { to { opacity: 0; } }
+.dk__slot { position: absolute; left: 27.1429%; top: 88%; width: 45.7143%; height: 2.3333%; }
+.dk__slot span { position: absolute; inset: 18% 2%; border-radius: 1px; animation: dk-late 0.68s steps(1) both; }
+@keyframes dk-late { from { opacity: 0; } to { opacity: 1; } }
+.dk__led { position: absolute; left: 84%; top: 88.2%; width: 1.7cqw; height: 1.7cqw; border-radius: 50%; background: #5a2a20; }
+.dk__led.is-busy { background: #ff4b2b; box-shadow: 0 0 2cqw #ff4b2b; animation: dk-blink 0.16s steps(2, jump-none) infinite; }
+
+/* ---- while the handoff is drawing the computer (TerminalHandoff.tsx) ---- */
+html[data-morph] .dk__machine,
+html[data-morph] .a2m__stage,
+html[data-morph] .a2m__case { visibility: hidden; }
+/* the names are in the air: the handoff is drawing them */
+html[data-morph] .disk__name > span { visibility: hidden; }
+html[data-morph] .dk__disks li { will-change: transform, translate, scale, opacity; }
+html[data-disks="away"] .dk__disks li { opacity: 0; translate: 0 46%; scale: 0.72; }
+/* leaving, they drop straight away */
+html[data-morph="up"] .dk__disks li { transition: opacity 0.26s ease, translate 0.36s ease-in, scale 0.36s ease-in; transition-delay: calc(var(--n) * 18ms); }
+
+/* ---- a tall window: a phone held upright ---- */
+@media (max-aspect-ratio: 4/5) {
+  .dk { --u: 2.1vw; grid-template-columns: 1fr; gap: 0.7rem; align-content: start; padding: 3.5rem 2.5rem 4.6rem 1rem; }
+  .dk__label { display: none; }
+  .dk__machine { order: -1; width: min(100%, 50dvh); margin: 0 auto; }
+  .dk__disks { gap: 0.45rem 0.4rem; margin: 0 0 0.9rem; }
+  .disk__name > span { font-size: clamp(0.7rem, 3.05vw, 1.1rem); }
+  .dk__boxes { margin: 0 0 0.8rem; }
+  .dk__copy { gap: 0.4rem; min-height: 0; }
+  .dk__copy h3 { font-size: 1.75rem; }
+  .dk__blurb { font-size: 0.88rem; line-height: 1.42; }
+  .dk__links { gap: 1.4rem; }
+}
+/* a short phone: a smaller machine, and the words clear of the arrows */
+@media (max-aspect-ratio: 4/5) and (max-height: 740px) {
+  .dk { padding-top: 3rem; gap: 0.5rem; }
+  .dk__machine { width: min(100%, 33dvh); }
+  .dk__disks { width: min(100%, 46dvh); gap: 0.35rem; margin-bottom: 0.6rem; }
+  .dk__copy { padding-right: 2.6rem; gap: 0.3rem; }
+  .dk__copy h3 { font-size: 1.5rem; }
+  .dk__blurb { font-size: 0.82rem; line-height: 1.36; }
+}
+/* an upright tablet: the disks no wider than the machine */
+@media (max-aspect-ratio: 4/5) and (min-width: 600px) {
+  .dk__machine, .dk__disks { width: min(100%, 44dvh); }
+  .dk__disks { margin-inline: auto; }
+  .disk__name > span { font-size: 1rem; }
+  .dk__copy { max-width: 34rem; margin-inline: auto; }
+}
+/* a phone on its side: the words get the width the height cannot give them */
+@media (min-aspect-ratio: 4/5) and (max-height: 500px) {
+  .dk { grid-template-columns: minmax(0, 1fr) calc(var(--u) * 40); gap: 1rem; padding: 2.6rem 3.6rem 0.5rem 1rem; }
+  .dk__label { display: none; }
+  .dk__disks { grid-template-columns: repeat(4, 17dvh); gap: 0.35rem 0.5rem; margin: 0 0 0.5rem; }
+  .disk__name > span { font-size: 2.6dvh; padding: 0; }
+  .dk__copy { gap: 0.3rem; min-height: 0; }
+  .dk__copy h3 { font-size: 1.5rem; }
+  .dk__blurb { font-size: 0.82rem; line-height: 1.36; }
+  .dk__links { font-size: 0.85rem; gap: 1.2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dk__copy, .dk__slot span, .dk__load i { animation: none; }
+}

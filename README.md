@@ -23,9 +23,13 @@ rather than a page of cards. React, TypeScript and Vite, deployed on Vercel.
     [WebLLM](https://github.com/mlc-ai/web-llm) and WebGPU
     (`src/lib/ragEngine.ts`, `src/lib/ragBackends.ts`). The model starts
     downloading when you land, and the machine's boot bar is the real load.
-- **Selected work:** a project index with a live preview of each project. You
-  reach it through a terminal handoff: `ls ~/work` prints the projects, and
-  their names fly out of the screen to become the index.
+- **Selected work:** a box of floppy disks, one per project. Pick one and it goes
+  into the drive and its demo plays on the screen. On the way in, `ls ~/work`
+  prints the projects, the machine changes shape into this one, and the names
+  fly out of its screen onto the disks. It is drawn live, with no clip
+  (`src/lib/machineShape.ts`, `src/components/TerminalHandoff.tsx`). To add a
+  project, add it to `src/data/content.ts`; a label drawing in
+  `src/components/diskArt.tsx` is optional.
 - **Section transitions:** pre-rendered clips, with the live page re-registered
   underneath so each cut is seamless (`src/lib/transitions.ts`,
   `docs/section-transitions.md`).

@@ -33,10 +33,10 @@ async function state(page) {
       idx, aligned: Math.abs(window.scrollY - top) < 3, scrollY: Math.round(window.scrollY), top,
       clip: document.querySelector(".transition")?.classList.contains("is-on") || false,
       handoff: document.querySelector(".handoff")?.classList.contains("is-on") || false,
-      rag: cls(".rag"), wx: cls(".wx"), kb: cls(".panel--void"),
+      rag: cls(".rag"), morph: document.documentElement.dataset.morph || "", kb: cls(".panel--void"),
       vars: ["--handoff-scroll", "--handoff-scroll-screen"].filter((v) => root.style.getPropertyValue(v)),
       optin: !!document.querySelector(".a2-optin"),
-      workRowsVisible: [...document.querySelectorAll(".wx__list > li")].every((li) => +getComputedStyle(li).opacity > 0.9),
+      workRowsVisible: [...document.querySelectorAll(".dk__disks > li")].every((li) => +getComputedStyle(li).opacity > 0.9),
     };
   });
 }
@@ -48,7 +48,7 @@ async function check(name, page, expectIdx, more = {}, opts = {}) {
   if (s.clip) problems.push("clip overlay still on");
   if (s.handoff) problems.push("handoff overlay still on");
   if (/is-continuing|is-scrolled|is-handoff/.test(s.rag)) problems.push(`rag stuck: ${s.rag}`);
-  if (/is-lifting/.test(s.wx)) problems.push("index stuck lifting");
+  if (s.morph) problems.push("computer stuck mid-morph");
   if (/is-departing/.test(s.kb)) problems.push("keyboard stuck departing");
   if (s.vars.length) problems.push(`leftover ${s.vars.join(",")}`);
   if (s.idx === 3 && !s.workRowsVisible) problems.push("project titles not visible");
@@ -151,7 +151,7 @@ if (want("reduced")) {
     const panels = [...document.querySelectorAll(".panel")];
     const out = [];
     for (const pnl of panels) { window.scrollTo(0, pnl.offsetTop); await new Promise((r) => setTimeout(r, 600)); out.push({ id: pnl.id, h: pnl.offsetHeight, text: (pnl.innerText || "").trim().length }); }
-    const rows = [...document.querySelectorAll(".wx__list > li")].map((li) => +getComputedStyle(li).opacity);
+    const rows = [...document.querySelectorAll(".dk__disks > li")].map((li) => +getComputedStyle(li).opacity);
     return { out, rowsMin: Math.min(...rows) };
   });
   const prob = info.out.filter((x) => x.text < 5 && x.id !== "craft").map((x) => `${x.id} looks empty`);

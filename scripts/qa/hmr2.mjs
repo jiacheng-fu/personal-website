@@ -18,7 +18,7 @@ const look = (p) => p.evaluate(() => {
     kbLit: document.querySelector(".panel--void")?.classList.contains("is-lit"),
     glass: (document.querySelector(".a2m__screen")?.innerText || "").replace(/\s+/g, " ").trim().slice(0, 28),
     prompt: !!document.querySelector(".a2-prompt input"),
-    rows: [...document.querySelectorAll(".wx__list > li")].every((li) => +getComputedStyle(li).opacity > 0.9),
+    rows: [...document.querySelectorAll(".dk__disks > li")].every((li) => +getComputedStyle(li).opacity > 0.9),
     fallback: !!document.querySelector('[role="alert"]'),
     optin: !!document.querySelector(".a2-optin"),
     clip: !!document.querySelector(".transition.is-on"), handoff: !!document.querySelector(".handoff.is-on"),
@@ -64,7 +64,7 @@ async function run(name, target, act, expect = target, more = () => []) {
 
 await run("H1 save RagSection.tsx on the machine", 2, () => save("src/components/RagSection.tsx"));
 await run("H2 save App.css on work", 3, () => save("src/App.css"));
-await run("H3 save WorkIndex.css on work", 3, () => save("src/components/WorkIndex.css"));
+await run("H3 save WorkDisks.css on work", 3, () => save("src/components/WorkDisks.css"));
 await run("H4 save useSectionNav.ts 1 s into the kb->machine clip", 1, async (p) => { await p.keyboard.press("ArrowDown"); await sleep(1000); return save("src/hooks/useSectionNav.ts"); }, null);
 await run("H5 save App.tsx 1.5 s into the machine->work handoff", 2, async (p) => { await p.waitForSelector(".a2-prompt input", { timeout: 60000 }); await p.keyboard.press("ArrowDown"); await sleep(1500); return save("src/App.tsx"); }, null);
 await run("H6 three saves 300 ms apart on contact", 4, async () => { const u1 = await save("src/components/Hero.tsx"); await sleep(300); u1(); await sleep(300); const u2 = await save("src/components/Hero.tsx"); await sleep(300); return u2; });

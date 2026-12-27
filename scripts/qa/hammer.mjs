@@ -83,10 +83,10 @@ const state = (p) => p.evaluate(() => {
   return {
     idx, aligned: Math.abs(scrollY - top) < 3, y: Math.round(scrollY), top,
     clip: !!document.querySelector(".transition.is-on"), handoff: !!document.querySelector(".handoff.is-on"),
-    rag: cls(".rag"), wx: cls(".wx"), kb: cls(".panel--void"),
+    rag: cls(".rag"), morph: document.documentElement.dataset.morph || "", kb: cls(".panel--void"),
     vars: ["--handoff-scroll", "--handoff-scroll-screen"].filter((v) => de.style.getPropertyValue(v)),
     optin: !!document.querySelector(".a2-optin"), shred: !!document.querySelector(".shred"),
-    rows: [...document.querySelectorAll(".wx__list > li")].every((li) => +getComputedStyle(li).opacity > 0.9),
+    rows: [...document.querySelectorAll(".dk__disks > li")].every((li) => +getComputedStyle(li).opacity > 0.9),
     fallback: !!document.querySelector('[role="alert"]'),
     stageDark: de.classList.contains("stage-dark"),
     kbLit: document.querySelector(".panel--void")?.classList.contains("is-lit"),
@@ -103,7 +103,7 @@ function problemsOf(s, want) {
   if (s.clip) p.push("clip overlay stuck on");
   if (s.handoff) p.push("handoff overlay stuck on");
   if (/is-continuing|is-scrolled|is-handoff|is-cleared/.test(s.rag)) p.push(`rag stuck: ${s.rag.trim()}`);
-  if (/is-lifting/.test(s.wx)) p.push("index stuck lifting");
+  if (s.morph) p.push("computer stuck mid-morph");
   if (/is-departing/.test(s.kb)) p.push("keyboard stuck departing");
   if (s.vars.length) p.push("leftover " + s.vars.join(","));
   if (s.idx === 3 && !s.rows) p.push("project titles not visible");
@@ -247,7 +247,7 @@ await hit("zone: wheel on the glass edge as the handoff starts", { setup: async 
 for (const [label, setup] of [
   ["index settled", toWork],
   ["index still drawing in (left 300 ms after landing)", async (p) => { await toAskSettled(p); await p.keyboard.press("ArrowDown"); await sleep(5200); }],
-  ["a project hovered (reel playing)", async (p) => { await toWork(p); await p.locator(".wx__list > li").nth(2).hover(); await sleep(800); }],
+  ["a project picked (reel playing)", async (p) => { await toWork(p); await p.locator(".dk__disks > li button").nth(2).click(); await sleep(800); }],
   ["left the machine mid-answer, came back", async (p) => { await toAskSettled(p); await ask(p, "tell me about axle"); await sleep(1200); await p.keyboard.press("ArrowDown"); await sleep(SETTLE); }],
   ["left the machine mid-boot, came back", async (p) => { await toCraft(p); await p.keyboard.press("ArrowDown"); await p.waitForSelector(".a2-boot--typing", { timeout: 20000 }); await sleep(200); await p.keyboard.press("ArrowDown"); await sleep(SETTLE); }],
 ]) {
@@ -277,7 +277,7 @@ await hit("hero->kb iris: tab hidden mid-iris (frozen 4 s)", { setup: async () =
 await hit("hero->kb iris: reload mid-iris", { setup: async () => {}, move: async (p) => { await p.keyboard.press("ArrowDown"); await sleep(700); await p.reload({ waitUntil: "load" }); await sleep(3000); }, want: null });
 await hit("hero->kb->hero->kb: iris both ways back to back", { setup: async () => {}, move: async (p) => { for (const k of ["ArrowDown", "ArrowUp", "ArrowDown"]) { await p.keyboard.press(k); await sleep(2400); } }, want: 1, wait: SETTLE + 4000 });
 await hit("work->contact notes: index still drawing in", { setup: async (p) => { await toAskSettled(p); await p.keyboard.press("ArrowDown"); await sleep(5200); }, move: key("ArrowDown"), want: 4, filmMs: 2500 });
-await hit("work->contact notes: a project hovered", { setup: async (p) => { await toWork(p); await p.locator(".wx__list > li").nth(3).hover(); await sleep(600); }, move: key("ArrowDown"), want: 4 });
+await hit("work->contact notes: a project picked", { setup: async (p) => { await toWork(p); await p.locator(".dk__disks > li button").nth(3).click(); await sleep(600); }, move: key("ArrowDown"), want: 4 });
 await hit("contact->work notes: straight back", { setup: async (p) => { await dot(p, 4); await sleep(SETTLE); }, move: key("ArrowUp"), want: 3, filmMs: 2500 });
 for (const ms of [80, 300, 700]) {
   await hit(`work->contact notes: Up ${ms} ms in`, { setup: toWork, move: async (p) => { await p.keyboard.press("ArrowDown"); await sleep(ms); await p.keyboard.press("ArrowUp"); }, want: null });

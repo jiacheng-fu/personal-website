@@ -1,28 +1,28 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import { projects } from "../data/content";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { setNavLocked } from "../lib/transitions";
+import { driveOnScreen, glassOf, machineOnScreen, markup, mix, place, redraw, type Stand } from "../lib/machineShape";
+import { EJECT } from "./WorkDisks";
 import "./TerminalHandoff.css";
 
 /* ---------------------------------------------------------------------------
    RAG <-> Projects: the terminal hands off
 
-   DOWN. The machine is asked for the work and the answer it prints IS the next
-   section: the prompt types `ls ~/work`, the four names come back as green
-   mono output, the room goes black, and those same lines travel to where the
-   project index will be and turn into it - mono becoming Instrument Serif on
-   the way. The site's two voices are the machine's and its own, so the handoff
-   is one speaking and the other answering.
+   DOWN. The machine is asked for the work: the prompt types `ls ~/work` and
+   the names print. Then the computer itself slides across and changes shape
+   into the one on the next page - the monitor widens, the keyboard folds into
+   a disk drive - while the paper turns into that room and the names lift off
+   the glass and land on the disks.
 
-   UP is NOT that run backwards. Going back you return to the same terminal
-   with the session still on it - `ls ~/work` and its output are still there,
-   the way a shell keeps what you typed - and a NEW command is entered that
-   starts the archive up again. Reversing the fall would have implied the index
-   unwrote itself, which is not what happened; the machine was left running.
+   UP. The disk comes out, the names leave the labels, and the computer goes
+   back to what it was. You return to the same terminal with the session still
+   on it, and a NEW command is entered that starts the archive up again.
 
-   No clips, no credits: every beat is type moving, which the browser does
-   better than any generator.
+   No clip and no blackout: the computer is one drawing with movable parts
+   (lib/machineShape.ts), redrawn every frame. The page itself is swapped
+   underneath while the room's colour covers it.
 
-   THE MORPH
+   THE NAMES
    Font-family cannot be interpolated, so each name renders TWICE - mono and
    serif - stacked at one origin and cross-faded. Both layers carry the FINAL
    size and the wrapper scales up from monoSize/serifSize, so the mono layer
@@ -33,7 +33,7 @@ import "./TerminalHandoff.css";
 export type HandoffHandle = {
   /** Down: play the handoff. Resolves when the page may land on projects. */
   run: () => Promise<void>;
-  /** Up: cover the move. Resolves as soon as the black is safely over. */
+  /** Up: play the whole scene, landing the page on the machine. */
   runBack: () => Promise<void>;
   /** Down: fade the held frame away once the index has painted under it. */
   hide: () => void;
@@ -86,13 +86,19 @@ const T = {
   /** names print, staggered */
   print: 0.62,
   /** the output is left up to be read before anything moves */
-  hold: 0.85,
-  /** beat between the room going dark and the lines leaving */
-  flyGap: 0.22,
+  hold: 0.6,
+  /** the session clears off the glass, leaving the names, before anything moves */
+  clear: 0.2,
+  /** the computer changing shape and place */
+  morph: 1.7,
   /** keep in step with the transform duration in the stylesheet */
-  fly: 1.05,
+  fly: 1.2,
   tail: 0.24,
 };
+/** ease in quickly, settle slowly */
+const glide = (t: number) => (t < 0.38 ? 0.38 * (t / 0.38) ** 2.6 : 1 - 0.62 * ((1 - t) / 0.62) ** 3.35);
+/** even at both ends: the room opening and closing */
+const swell = (t: number) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
 const typeDur = (t: string) => t.length * T.perChar;
 
 type Line = {
@@ -107,6 +113,10 @@ type Line = {
   scale0: number;
   /** the serif size */
   size: number;
+  /** set on its side (data-rot on the title), in degrees */
+  rot: number;
+  /** the landed title's own face, ink and measure */
+  look: React.CSSProperties;
 };
 
 /** The same measure the nav lands on, so our arithmetic and its scroll agree. */
@@ -120,16 +130,6 @@ const afterScroll = (r: DOMRect, landAt: number) => ({
   x: r.left,
   y: r.top + window.scrollY - landAt,
 });
-
-/** The translate an element is currently carrying, so a measurement taken
- *  mid-animation can be corrected back to where the element RESTS. */
-const carried = (el: Element | null) => {
-  if (!el) return { x: 0, y: 0 };
-  const t = getComputedStyle(el).transform;
-  if (!t || t === "none") return { x: 0, y: 0 };
-  const m = new DOMMatrixReadOnly(t);
-  return { x: m.e, y: m.f };
-};
 
 const TerminalHandoff = forwardRef<HandoffHandle>(function TerminalHandoff(_, ref) {
   const host = useRef<HTMLDivElement>(null);
@@ -155,12 +155,85 @@ const TerminalHandoff = forwardRef<HandoffHandle>(function TerminalHandoff(_, re
      a gesture during a half-played scene used to leave its timers running
      against a section that had already gone, which is what made the animation
      "break" rather than simply restart. */
+  const layer = useRef<HTMLDivElement>(null);
+  const frame = useRef(0);
+  const root = () => document.documentElement;
+  const [app, setApp] = useState<Element | null>(null);
+  useEffect(() => setApp(document.querySelector(".app")), []);
+
+  /** Draw the computer going from one shape to another, in place of the real ones. */
+  const morph = (from: Stand, to: Stand, toDrive: boolean, rehearse = false) => {
+    const el = layer.current;
+    const svg = el?.querySelector("svg"), glass = el?.querySelector<HTMLElement>(".morph__glass");
+    const cam = el?.querySelector<HTMLElement>(".morph__cam");
+    if (!el || !svg || !glass || !cam) return;
+    /* Overlapping, the way a product shot is timed: the computer sets off, its
+       shape follows a beat later, and it settles long and soft. Going back the
+       shape leads, so the keys are out before it stops. */
+    const part = (t: number, a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+    const span = (t: number, a: number, b: number) => glide(part(t, a, b));
+    const draw = (t: number) => {
+      const go = span(t, 0, 1), k = toDrive ? span(t, 0.12, 1) : span(t, 0, 0.92);
+      const at = (a: number, b: number) => a + (b - a) * go;
+      const lift = Math.sin(Math.PI * go);
+      const s = at(from.s, to.s) * (1 + 0.035 * lift);
+      const cx = at(from.x + from.s * 350, to.x + to.s * 350), cy = at(from.y + from.s * 300, to.y + to.s * 300);
+      const g = place(mix(from.shape, to.shape, k), cx - 350 * s, cy - 300 * s - 0.022 * window.innerHeight * lift, s);
+      const q = glassOf(g);
+      redraw(svg, g, toDrive ? k : 1 - k);
+      cam.style.transformOrigin = `${cx}px ${cy}px`;
+      cam.style.transform = `rotate(${(toDrive ? 1 : -1) * 1.4 * lift}deg)`;
+      glass.style.cssText = `transform:translate(${q.x}px,${q.y}px);width:${q.w}px;height:${q.h}px;border-radius:${8 * g.scale[2]}px`;
+      /* the room's colour opens from behind the computer, and closes behind it */
+      const far = Math.hypot(Math.max(cx, window.innerWidth - cx), Math.max(cy, window.innerHeight - cy)) + 2;
+      const open = toDrive ? swell(part(t, 0.02, 0.62)) : 1 - swell(part(t, 0.3, 0.95));
+      /* the nav is over the room or over the paper: light or dark type */
+      if (!rehearse) root().dataset.ink = Math.hypot(window.innerWidth * 0.86 - cx, cy) < open * far || (!toDrive && t < 0.3) ? "light" : "dark";
+      room.style.clipPath = `circle(${open * far}px at ${cx}px ${cy}px)`;
+    };
+    const room = el.querySelector<HTMLElement>(".morph__room")!;
+    svg.innerHTML = markup(place(from.shape, from.x, from.y, from.s), toDrive ? 0 : 1);
+    /* The first time a browser draws all this it stops to prepare it, and that
+       cost two dropped frames right as the computer set off. So it is drawn
+       once beforehand, too faint to see, while the command is being typed. */
+    if (rehearse) {
+      el.classList.add("is-on", "is-warm");
+      const first = performance.now();
+      const warm = (now: number) => {
+        const t = (now - first) / 500;
+        if (t >= 1) return el.classList.remove("is-on", "is-warm");
+        draw(t * 0.5);
+        frame.current = requestAnimationFrame(warm);
+      };
+      frame.current = requestAnimationFrame(warm);
+      return;
+    }
+    draw(0);
+    el.classList.add("is-on");
+    root().dataset.morph = toDrive ? "down" : "up";
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / (T.morph * 1000)));
+      draw(t);
+      if (t < 1) frame.current = requestAnimationFrame(step);
+    };
+    frame.current = requestAnimationFrame(step);
+  };
+  const endMorph = () => {
+    cancelAnimationFrame(frame.current);
+    layer.current?.classList.remove("is-on", "is-off", "is-warm");
+    delete root().dataset.morph;
+    delete root().dataset.disks;
+  };
+
   const reset = (h: HTMLDivElement) => {
     clearAll();
+    endMorph();
     setNavLocked(false);
-    h.classList.remove("is-on", "is-dark", "is-out", "is-instant", "is-back");
+    delete root().dataset.ink;
+    h.classList.remove("is-on", "is-clear", "is-landed", "is-out", "is-back");
     const rag = document.querySelector<HTMLElement>(".rag");
-    rag?.classList.remove("is-handoff", "is-continuing", "is-scrolled", "is-cleared");
+    rag?.classList.remove("is-handoff", "is-continuing", "is-emptied", "is-scrolled", "is-cleared");
     document.documentElement.style.removeProperty("--handoff-scroll");
     document.documentElement.style.removeProperty("--handoff-scroll-screen");
     setPhase("idle");
@@ -185,8 +258,8 @@ const TerminalHandoff = forwardRef<HandoffHandle>(function TerminalHandoff(_, re
        glass keeps the scene working while the machine is still booting and the
        prompt has not been drawn yet. */
     const promptEl = document.querySelector(".a2-prompt");
-    const titles = [...document.querySelectorAll<HTMLElement>(".wx__title")];
-    if (!glassEl || titles.length < projects.length) return null;
+    const titles = [...document.querySelectorAll<HTMLElement>("[data-handoff-title]")];
+    if (!glassEl || !titles.length) return null;
 
     const down = dir === "down";
     const tt = glassType(glassEl);
@@ -218,28 +291,42 @@ const TerminalHandoff = forwardRef<HandoffHandle>(function TerminalHandoff(_, re
       ? { x: pr.left, y: pr.top }
       : {
           x: g.x + gr.width * 0.055,
-          y: g.y + gr.height * 0.32 + (projects.length - 1) * LINE,
+          y: g.y + gr.height * 0.32 + (titles.length - 1) * LINE,
         };
 
-    return projects.map((p, i) => {
-      const r = titles[i].getBoundingClientRect();
-      const size = parseFloat(getComputedStyle(titles[i]).fontSize);
-      /* If the index has not been arrived at yet its rows are still in their
-         entrance pose - translated down and transparent - which put every
-         landing 26px low. Subtract whatever the row is carrying and it is
-         exact, whatever that entrance is later changed to. */
-      const off = carried(titles[i].closest("li"));
-      const t = down ? afterScroll(r, landAt) : { x: r.left, y: r.top };
+    return titles.map((el, i) => {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const size = parseFloat(cs.fontSize);
+      const rot = Number(el.dataset.rot ?? 0);
+      /* The label is tilted with its disk, and the rect is the box AROUND the
+         tilted text: find the text's own top-left corner from its middle. */
+      const a = (rot * Math.PI) / 180, w = el.offsetWidth / 2, hh = el.offsetHeight / 2;
+      const mid = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      const t = { x: mid.x - w * Math.cos(a) + hh * Math.sin(a), y: mid.y - w * Math.sin(a) - hh * Math.cos(a) };
+      if (down) t.y += window.scrollY - landAt;
       return {
-        label: p.title,
+        label: el.textContent ?? "",
         termX: anchor.x,
         /* the last name comes to rest on the line the prompt was on, so the
            output fills the space the session just scrolled out of */
-        termY: anchor.y - (projects.length - 1 - i) * LINE,
-        idxX: t.x - off.x,
-        idxY: t.y - off.y,
+        termY: anchor.y - (titles.length - 1 - i) * LINE,
+        idxX: t.x,
+        idxY: t.y,
         scale0: tt.mono / size,
         size,
+        rot,
+        look: {
+          fontFamily: cs.fontFamily,
+          fontWeight: cs.fontWeight,
+          letterSpacing: cs.letterSpacing,
+          lineHeight: cs.lineHeight,
+          width: el.offsetWidth,
+          padding: cs.padding,
+          textAlign: cs.textAlign as never,
+          textWrap: cs.textWrap as never,
+          whiteSpace: "normal",
+        },
       } as Line;
     });
   };
@@ -281,11 +368,11 @@ const TerminalHandoff = forwardRef<HandoffHandle>(function TerminalHandoff(_, re
          overlay's command moves on the page, so it gets screen pixels. */
       document.documentElement.style.setProperty(
         "--handoff-scroll",
-        `${(projects.length * gt.line) / gt.scale}px`
+        `${(next.length * gt.line) / gt.scale}px`
       );
       document.documentElement.style.setProperty(
         "--handoff-scroll-screen",
-        `${projects.length * gt.line}px`
+        `${next.length * gt.line}px`
       );
       ragEl?.classList.add("is-continuing");
       /* An answer still being played out keeps growing under the command
@@ -299,6 +386,10 @@ const TerminalHandoff = forwardRef<HandoffHandle>(function TerminalHandoff(_, re
       h.classList.add("is-on");
 
       const tt = typeDur(CMD_DOWN);
+      at(0.15, () => {
+        const a = machineOnScreen(), b = driveOnScreen(window.scrollY - panelTop(3));
+        if (a && b) morph(a, b, true, true);
+      });
       at(tt, () => {
         /* Enter. The session slides up by exactly the height of the output
            about to be printed, the top of it clipped away by the tube, and the
@@ -306,31 +397,37 @@ const TerminalHandoff = forwardRef<HandoffHandle>(function TerminalHandoff(_, re
         ragEl?.classList.add("is-scrolled");
         setPhase("print");
       });
-      at(tt + T.print + T.hold, () => h.classList.add("is-dark"));
-      at(tt + T.print + T.hold + T.flyGap, () => setPhase("fly"));
-      return new Promise<void>((res) =>
-        at(tt + T.print + T.hold + T.flyGap + T.fly + T.tail, res)
-      );
+      const go = tt + T.print + T.hold;
+      at(go, () => {
+        ragEl?.classList.add("is-emptied");
+        h.classList.add("is-clear");
+      });
+      at(go + T.clear, () => {
+        const landAt = panelTop(3);
+        const a = machineOnScreen(), b = driveOnScreen(window.scrollY - landAt);
+        root().dataset.disks = "away";
+        if (a && b) morph(a, b, true);
+        setPhase("fly");
+      });
+      /* the room covers the page: swap the page under it, and let the disks up */
+      at(go + T.clear + T.morph * 0.62 + 0.03, () => {
+        window.scrollTo(0, panelTop(3));
+        layer.current?.classList.add("is-off");
+        delete root().dataset.disks;
+      });
+      at(go + T.clear + 1.12, () => h.classList.add("is-landed"));
+      return new Promise<void>((res) => at(go + T.clear + Math.max(T.morph, T.fly + 0.06 * next.length) + 0.12, res));
     },
 
     hide() {
       const h = host.current;
       if (!h) return;
-      /* Still locked: the index is painting in underneath and this frame is
-         cross-fading off it. A gesture here would jump out of a hand-over
-         that is still visibly happening. */
-      setNavLocked(true);
-      h.classList.add("is-out");
-      /* reset() and not an inline teardown: it is the single place that both
-         clears the classes AND releases the nav lock. Duplicating it here is
-         exactly how the lock leaked and left the page unable to move. */
-      at(0.42, () => reset(h));
+      /* Everything drawn here is exactly on top of the real thing by now, so
+         there is nothing to fade: take it away. reset() also frees the nav. */
+      reset(h);
     },
 
     /* -------------------------------- UP -------------------------------- */
-    /* Only job: get the black up before the page jumps. Everything the visitor
-       actually watches happens after landing, in backReveal - the machine
-       cannot be revealed until the page is standing in front of it. */
     runBack() {
       const h = host.current;
       if (!h) return Promise.resolve();
@@ -345,51 +442,45 @@ const TerminalHandoff = forwardRef<HandoffHandle>(function TerminalHandoff(_, re
       document.querySelector(".rag")?.classList.add("is-handoff");
       setDir("up");
       setLines(next);
-      setPhase("out"); // standing on the index, in serif, exactly as drawn
-      h.classList.add("is-back", "is-on");
+      setPhase("out"); // standing on the labels, exactly as drawn
+      h.classList.add("is-back", "is-landed");
+      window.dispatchEvent(new Event(EJECT));
 
       const tb = typeDur(CMD_BACK);
-      /* This promise covers the ENTIRE scene, not just the covered jump. The
-         nav keeps its lock only until the gate resolves, so resolving early -
-         tempting, because the machine cannot be revealed until the page is in
-         front of it - left a second and a half in which another gesture was
-         accepted, skipped a section, and left this playing against a page that
-         had moved on. The page is landed HERE instead, under the black. */
+      const go = 0.5; // the disk is back in the box
+      const swap = go + T.morph * 0.28;
+      const home = go + Math.max(T.morph, T.fly + 0.06 * next.length) + 0.1;
+      /* This promise covers the ENTIRE scene. The nav keeps its lock only
+         until the gate resolves, and a gesture accepted halfway skipped a
+         section and left this playing against a page that had moved on. */
       return new Promise<void>((res) => {
-        // the titles lift off the index and fly back into the screen
-        at(0.1, () => setPhase("back"));
-        at(0.34, () => h.classList.add("is-dark"));
-        at(1.05, () => window.scrollTo(0, panelTop(2)));
-        at(1.2, () => h.classList.remove("is-dark"));
-        /* The room comes up first, and the phosphor after it.
-        
-           These used to happen in the same frame, and the blackout takes 0.55s
-           to lift - so for most of that half second the brightest thing on
-           screen was a green command line hanging in front of a machine that
-           was still black. It read as a glow stick in a dark room rather than
-           as a terminal someone had left running. Letting the case and the
-           glass arrive first and lighting the session up against them puts the
-           two in the right order: the room, then what is on its screen.
-        
-           1.74s is deliberate rather than "a bit later": the blackout is
-           removed at 1.2 and takes 0.55s to lift, so this is the first moment
-           the room is all the way back. The phosphor then warms up against a
-           machine that is already there, which is the order a real one comes
-           back in. */
-        at(1.74, () => setRevealed(true));
-        // the machine is back, the old session still on its glass
-        at(1.85, () => setPhase("type"));
-        at(1.85 + tb + 0.34, () => {
+        at(go, () => {
+          const a = driveOnScreen(), b = machineOnScreen(window.scrollY - panelTop(2));
+          if (a && b) morph(a, b, false);
+          layer.current?.classList.add("is-off"); // the real room is still behind the disks
+          root().dataset.disks = "away";
+          h.classList.add("is-on");
+          h.classList.remove("is-landed");
+          setPhase("back");
+        });
+        /* the disks are gone: the same room, painted here, takes over while the
+           page is swapped, then closes behind the computer */
+        at(swap, () => {
+          layer.current?.classList.remove("is-off");
+          window.scrollTo(0, panelTop(2));
+        });
+        at(home, () => {
+          endMorph();
+          setRevealed(true);
+          setPhase("type");
+        });
+        at(home + tb + 0.34, () => {
           h.classList.add("is-out");
           document.querySelector(".rag")?.classList.remove("is-handoff");
         });
-        /* Resolve BEFORE tearing down, and tear down last: reset() clears every
-           pending timer, so scheduling it ahead of the resolve cancelled the
-           resolve itself - the promise never settled, the nav never ran its
-           setIndex, and React went on believing it was on the section this
-           scene had already scrolled away from. */
-        at(1.85 + tb + 0.78, res);
-        at(1.85 + tb + 1.0, () => reset(h));
+        /* Resolve BEFORE tearing down: reset() clears every pending timer. */
+        at(home + tb + 0.78, res);
+        at(home + tb + 1.0, () => reset(h));
       });
     },
 
@@ -409,6 +500,18 @@ const TerminalHandoff = forwardRef<HandoffHandle>(function TerminalHandoff(_, re
   const typing = phase === "type";
 
   return (
+    <>
+    {/* under the nav and the dots, which stay where they are throughout */}
+    {app && createPortal(
+      <div className="morph" ref={layer} aria-hidden="true">
+        <div className="morph__room" />
+        <div className="morph__cam">
+          <svg />
+          <div className="morph__glass" />
+        </div>
+      </div>,
+      app,
+    )}
     <div
       className="handoff"
       ref={host}
@@ -420,9 +523,6 @@ const TerminalHandoff = forwardRef<HandoffHandle>(function TerminalHandoff(_, re
         } as React.CSSProperties
       }
     >
-      {/* the room going out - covers paper, machine, nav and all */}
-      <div className="handoff__black" />
-
       {lines && (
         <>
           {/* Coming back up, the command from last time is still in the
@@ -482,18 +582,19 @@ const TerminalHandoff = forwardRef<HandoffHandle>(function TerminalHandoff(_, re
                 top: l.idxY,
                 fontSize: l.size,
                 transform: atTerm
-                  ? `translate3d(${l.termX - l.idxX}px, ${l.termY - l.idxY}px, 0) scale(${l.scale0})`
-                  : "translate3d(0,0,0) scale(1)",
-                transitionDelay: `${(moving ? 0.07 : 0.11) * (back ? lines.length - 1 - i : i)}s`,
+                  ? `translate3d(${l.termX - l.idxX}px, ${l.termY - l.idxY}px, 0) rotate(0deg) scale(${l.scale0})`
+                  : `translate3d(0,0,0) rotate(${l.rot}deg) scale(1)`,
+                transitionDelay: `${(moving ? 0.06 : 0.11) * (back ? lines.length - 1 - i : i)}s`,
               }}
             >
-              <span className="handoff__mono">{l.label}</span>
-              <span className="handoff__serif">{l.label}</span>
+              <span className="handoff__mono" style={{ transitionDelay: phase === "fly" ? `${0.16 + 0.06 * i}s` : undefined }}>{l.label}</span>
+              <span className="handoff__serif" style={{ ...l.look, transitionDelay: phase === "fly" ? `${0.06 + 0.06 * i}s` : undefined, ["--late" as string]: `${0.06 * i}s` }}>{l.label}</span>
             </div>
           ))}
         </>
       )}
     </div>
+    </>
   );
 });
 

@@ -13,7 +13,7 @@ const look = (p) => p.evaluate(() => {
     i, aligned: Math.abs(scrollY - t) < 3,
     kbLit: document.querySelector(".panel--void")?.classList.contains("is-lit"),
     glass: (document.querySelector(".a2m__screen")?.innerText || "").replace(/\s+/g, " ").trim().slice(0, 28),
-    rows: [...document.querySelectorAll(".wx__list > li")].every((li) => +getComputedStyle(li).opacity > 0.9),
+    rows: [...document.querySelectorAll(".dk__disks > li")].every((li) => +getComputedStyle(li).opacity > 0.9),
     fallback: !!document.querySelector('[role="alert"]'),
   };
 });
@@ -34,7 +34,7 @@ const p3 = await ctx.newPage(); await p3.goto(URL + "?frame=kb", { waitUntil: "l
 console.log(`?frame=kb plate -> on ${NAMES[(await look(p3)).i]} (want craft)`); await p3.close();
 if (W) {
   await p.locator('.dots__dot[data-section="ask"]').click({ force: true }); await sleep(9000);
-  const f = `${W}/src/components/WorkIndex.tsx`; const orig = fs.readFileSync(f, "utf8");
+  const f = `${W}/src/components/WorkDisks.tsx`; const orig = fs.readFileSync(f, "utf8");
   fs.writeFileSync(f, orig + `\n// save probe ${Date.now()}\n`); await sleep(8000); fs.writeFileSync(f, orig); await sleep(8000);
   const r = await look(p);
   console.log(`file saved while on ask -> on ${NAMES[r.i]} aligned=${r.aligned} glass="${r.glass}"${r.fallback ? " FALLBACK" : ""}`);

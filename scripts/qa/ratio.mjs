@@ -68,11 +68,11 @@ const state = (page) => page.evaluate(() => {
     aligned: Math.abs(window.scrollY - top) < 3, scrollY: Math.round(window.scrollY), top,
     clip: document.querySelector(".transition")?.classList.contains("is-on") || false,
     handoff: document.querySelector(".handoff")?.classList.contains("is-on") || false,
-    rag: cls(".rag"), wx: cls(".wx"), kb: cls(".panel--void"),
+    rag: cls(".rag"), morph: document.documentElement.dataset.morph || "", kb: cls(".panel--void"),
     vars: ["--handoff-scroll", "--handoff-scroll-screen"].filter((v) => de.style.getPropertyValue(v)),
     prompt: !!document.querySelector(".framechoice"),
     sideways: de.scrollWidth > vw + 1 ? de.scrollWidth : 0,
-    rowsVisible: [...document.querySelectorAll(".wx__list > li")].every((li) => +getComputedStyle(li).opacity > 0.9),
+    rowsVisible: [...document.querySelectorAll(".dk__disks > li")].every((li) => +getComputedStyle(li).opacity > 0.9),
     glass: r(".a2m__screen"), app: r(".app"), dotsR: r(".dots"), canvas: r(".panel--void canvas"),
     frameVars: ["--frame-left", "--frame-w", "--frame-h"].map((v) => de.style.getPropertyValue(v)).join(" "),
     off,
@@ -87,7 +87,7 @@ function problemsOf(s, expectIdx) {
   if (s.clip) p.push("clip overlay still on");
   if (s.handoff) p.push("handoff overlay still on");
   if (/is-continuing|is-scrolled|is-handoff/.test(s.rag)) p.push(`rag stuck: ${s.rag}`);
-  if (/is-lifting/.test(s.wx)) p.push("index stuck lifting");
+  if (s.morph) p.push("computer stuck mid-morph");
   if (/is-departing/.test(s.kb)) p.push("keyboard stuck departing");
   if (s.vars.length) p.push(`leftover ${s.vars.join(",")}`);
   if (s.idx === 3 && !s.rowsVisible) p.push("project titles not visible");

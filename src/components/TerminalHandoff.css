@@ -5,8 +5,8 @@
    by someone else and nothing here needs to reach into it.
 
    The layer is fixed and covers everything, including the nav and the progress
-   dots - the room going dark has to take the whole room, or the page chrome
-   floats in a void while the machine goes out.
+   dots: only the flying type is drawn on it. The computer has its own layer,
+   under the nav (.morph).
    --------------------------------------------------------------------------- */
 
 .handoff {
@@ -37,20 +37,47 @@
   transition: none;
 }
 
-/* ------------------------------ the blackout ----------------------------- */
+/* --------------------- the computer, changing shape ---------------------- */
 
-/* #050505 is the projects panel's own ground, so when the lines land there is
-   nothing to cross-fade - the overlay and the section are already the same
-   colour and the handover is invisible. */
-.handoff__black {
+.morph {
+  position: fixed;
+  inset: 0;
+  z-index: 45; /* over the page, under the nav (50) */
+  pointer-events: none;
+}
+/* being drawn once ahead of time (TerminalHandoff.tsx, rehearse) */
+.morph.is-warm { opacity: 0.004; }
+.morph__cam > svg,
+.morph__glass { display: none; }
+.morph__cam > svg {
   position: absolute;
   inset: 0;
-  background: #050505;
-  opacity: 0;
-  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.6, 1);
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
-.handoff.is-dark .handoff__black {
-  opacity: 1;
+.morph.is-on svg,
+.morph.is-on .morph__glass { display: block; }
+.morph__glass {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: radial-gradient(120% 100% at 50% 45%, #0b1c0d 0%, #061007 78%);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.65);
+}
+.morph__room {
+  position: absolute;
+  inset: 0;
+  background: var(--dk-room);
+  visibility: hidden;
+}
+.morph.is-on:not(.is-off) .morph__room { visibility: visible; }
+.morph__cam { position: absolute; inset: 0; }
+
+/* the session clears and the names stay, as if the screen had been wiped round them */
+.rag.is-emptied .a2-crt > :not(.a2-crt__scanlines, .a2-crt__vignette) {
+  opacity: 0 !important;
+  transition: opacity 0.18s ease !important;
 }
 
 /* ------------------------------ the command ------------------------------ */
@@ -72,8 +99,8 @@
   opacity: 0;
 }
 /* the prompt is part of the machine, so it goes out with the machine rather
-   than hanging in the black while the lines fly */
-.handoff.is-dark .handoff__cmd {
+   than hanging in the air while the lines fly */
+.handoff.is-clear .handoff__cmd {
   opacity: 0;
   transition: opacity 0.28s ease;
 }
@@ -142,7 +169,7 @@
 }
 .handoff__line.is-moving {
   transition:
-    transform 1.05s cubic-bezier(0.62, 0, 0.24, 1),
+    transform 1.2s cubic-bezier(0.6, 0, 0.12, 1),
     opacity 0.22s ease;
 }
 
@@ -173,12 +200,16 @@
   font-family: var(--font-display);
   font-weight: 400;
   letter-spacing: -0.015em;
-  /* the ink the index is actually set in, on its own black */
-  color: #ece9e2;
+  /* light while it crosses the room; the label's own ink once it is on paper */
+  color: #f6f1e2;
   opacity: 0;
-  transition: opacity 0.4s ease 0.16s;
+  transition: opacity 0.3s ease 0.06s;
 }
 
+.handoff.is-landed .handoff__serif {
+  color: #1d1a14;
+  transition: opacity 0.4s ease, color 0.2s ease var(--late, 0s) !important;
+}
 /* the ink swaps during the flight, not at either end of it */
 .handoff__line.is-serif .handoff__mono {
   opacity: 0;
@@ -306,21 +337,6 @@
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Coming back up
-
-   The black is already over the page when the move starts, so it must appear
-   with no fade at all - `is-instant` kills the transition for exactly one
-   frame's worth of class juggling, then it is removed so the reveal can ease.
-   --------------------------------------------------------------------------- */
-.handoff.is-instant .handoff__black {
-  transition: none;
-}
-.handoff.is-back .handoff__black {
-  /* slower on the way back: this is a room coming up, not going out */
-  transition: opacity 0.55s cubic-bezier(0.33, 1, 0.68, 1);
-}
-
 /* The new command waits with its cursor blinking before it is typed. */
 .handoff__cmd.is-pending .handoff__typed {
   animation: none;
@@ -332,37 +348,12 @@
 
 
 
-/* On the way back the command line belongs to the machine again, so it must
-   NOT be hidden by the blackout rule that hides it on the way down. */
-.handoff.is-back.is-dark .handoff__cmd {
-  opacity: 0;
-}
-/* There used to be a `:not(.is-dark)` companion here forcing the command line
-   to opacity 1 the instant the blackout began to lift. It outranked the
-   `.is-in` rules below on specificity, so `revealed` - the whole mechanism for
-   deciding WHEN the glass may be written on - could not move it: the session
-   lit up the moment the black started to fade, against a machine that was
-   still most of the way black, and read as a green glow hanging in an empty
-   room. Visibility on the way back is `.is-in` / `.is-pending`'s job, and the
-   `.is-dark` rule above still wins while the room is covered. */
-
-/* The index lends its titles to the overlay for the trip back into the glass;
-   without this both would be on screen at once for the whole flight. */
-/* (doubled class: it must outrank WorkIndex.css's selected-row and focus
-   rules, which set the title's own opacity since 2026-12-23, and it must not
-   fade - a fade would put both on screen for the length of it) */
-.wx.wx.is-lifting .wx__title {
-  opacity: 0;
-  transition: none;
-}
-
 /* Coming back, the scrollback and the new prompt only appear once the room is
    actually there to hold them. */
 .handoff__cmd.is-pending .handoff__typed { animation: none; width: 0; }
 .handoff.is-back .handoff__cmd { opacity: 0; transition: opacity 0.3s ease; }
 .handoff.is-back .handoff__cmd.is-in,
 .handoff.is-back .handoff__cmd.is-pending { opacity: 1; }
-.handoff.is-back.is-dark .handoff__cmd { opacity: 0; }
 
 /* Nothing is written on a glass that is not on screen yet. */
 .handoff__cmd.is-hidden { opacity: 0 !important; }
@@ -376,25 +367,4 @@
 }
 .handoff.is-back .handoff__serif {
   transition: opacity 0.34s ease 0.46s;
-}
-
-/* ---------------------------------------------------------------------------
-   Going back, the type is IN the room
-
-   Down, the lines fly over the blackout - they have left the machine and are
-   on their way to being the page, so they belong on top of it.
-
-   Up is the opposite and the z-order has to be too. Once the room is dark the
-   session is inside a machine nobody can see, so the blackout is put ABOVE the
-   type: the lines dim out as the dark comes in, sit hidden while the page
-   moves, and are revealed with the machine rather than waiting on top of the
-   black for it to arrive. Painted over the blackout they showed up a good half
-   second before the room they are supposed to be sitting in.
-   --------------------------------------------------------------------------- */
-.handoff.is-back .handoff__black {
-  z-index: 3;
-}
-.handoff.is-back .handoff__line,
-.handoff.is-back .handoff__cmd {
-  z-index: 1;
 }

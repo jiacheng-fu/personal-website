@@ -2047,6 +2047,7 @@ html {
 }
 .a2m__svg {
   display: block;
+  overflow: visible; /* the shadow on the desk runs past the drawing's box */
 }
 /* the live terminal, placed on the drawn monitor face */
 .a2m__screen {
@@ -3497,10 +3498,15 @@ html.is-boxed .grain {
    (measured ~1.1:1), so GitHub / Email / LinkedIn all but vanished on two of
    the five screens. Plain light type there, like the hero and the cork. */
 html:has(.panel--void.is-active) .nav,
-html:has(.panel--work.is-active) .nav {
+html:has(.panel--work.is-active) .nav,
+html[data-ink="light"] .nav {
   mix-blend-mode: normal;
   color: #ece9e2;
 }
+
+/* mid-move the section that is active is not the one on screen, so the move
+   says what the type is over (TerminalHandoff.tsx) */
+html[data-ink="dark"]:has(.panel--work.is-active) .nav { color: #14130f; }
 
 /* ---- chrome over cork ------------------------------------------------------
    .nav is fixed and uses mix-blend-mode: difference, which reads correctly on

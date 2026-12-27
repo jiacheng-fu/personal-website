@@ -37,7 +37,7 @@
   background-blend-mode: normal, soft-light, normal;
 }
 .cut-backing--ink {
-  background: #050505;
+  background: var(--dk-room); /* the room the projects are in (WorkDisks.css) */
 }
 
 /* ---- the hero's bulb, while the iris holds on it ---- */
