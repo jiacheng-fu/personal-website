@@ -122,7 +122,7 @@
   "projects": {
     "axle": {
       "origin": {
-        "value": "started as a TAMUhack prototype for the Toyota track",
+        "value": "a personal project, in development since January 2026",
         "source": "autoapply"
       },
       "aliasMap": {
@@ -130,7 +130,7 @@
         "source": "github"
       },
       "routing": {
-        "value": "a cheap model for routine parses, a capable one when the request is ambiguous",
+        "value": "a rule-based parser reads each request; an LLM is optional and off by default",
         "source": "github"
       },
       "infrastructure": {

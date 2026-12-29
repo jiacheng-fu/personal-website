@@ -269,7 +269,7 @@ const PERSONAL: Case[] = [
   { q: "what is his engineering philosophy", want: "How Brian works", fact: "failing beforehand" },
   { q: "what parts of software interest him", want: "How Brian works", fact: "security and privacy" },
   { q: "what car did carstatus read", want: "CarStatus", fact: "BMW" },
-  { q: "what track was axle built for", want: ["Axle", "Hackathons"], fact: "Toyota" },
+  { q: "what track did he enter at tamuhack 2026", want: "Hackathons", fact: "Toyota" },
   { q: "where was he born", want: "Background", fact: "Xi'an" },
   { q: "what is his hometown", want: "Background", fact: "Xi'an" },
   { q: "what games does he play", want: "Games", fact: "Deadlock" },

@@ -120,7 +120,7 @@ export const projects: Project[] = [
     years: "2023 — now",
     repo: "https://github.com/jiacheng-fu/lanterns-of-halewick",
     blurb:
-      "A 2.5D fantasy action RPG: a lantern-lit harbour town, three villages, a desert oasis, a marsh village on stilts, real-time party combat, and a rowing boat out to the lighthouse. It began in 2023 as Project Horizon, a narrative exploration game.",
+      "A 2.5D fantasy action RPG: eleven outdoor areas from a lantern-lit harbour town to a marsh village on stilts, real-time party combat, a talent tree for every hero, sixteen bosses, and a rowing boat out to the lighthouse. It began in 2023 as Project Horizon, a narrative exploration game.",
     stack: ["C#", "Unity"],
   },
   {
